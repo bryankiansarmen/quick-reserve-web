@@ -292,10 +292,10 @@ function StructuredData({
 function ImageGallerySkeleton() {
   return (
     <div className="space-y-4 animate-pulse">
-      <div className="aspect-[16/9] sm:aspect-[4/3] md:aspect-[16/9] bg-neutral-200 dark:bg-neutral-700 rounded-lg" />
+      <div className="aspect-[16/9] sm:aspect-[4/3] md:aspect-[16/9] bg-slate-200 dark:bg-slate-700 rounded-lg" />
       <div className="flex gap-2">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="w-20 h-20 bg-neutral-200 dark:bg-neutral-700 rounded-lg" />
+          <div key={i} className="w-20 h-20 bg-slate-200 dark:bg-slate-700 rounded-lg" />
         ))}
       </div>
     </div>
@@ -305,11 +305,11 @@ function ImageGallerySkeleton() {
 function AvailabilityCalendarSkeleton() {
   return (
     <div className="space-y-4 animate-pulse">
-      <div className="h-6 bg-neutral-200 dark:bg-neutral-700 rounded w-1/3" />
+      <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-1/3" />
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="space-y-2">
-          <div className="h-10 bg-neutral-200 dark:bg-neutral-700 rounded" />
-          <div className="h-10 bg-neutral-200 dark:bg-neutral-700 rounded" />
+          <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded" />
         </div>
       ))}
     </div>
@@ -318,16 +318,16 @@ function AvailabilityCalendarSkeleton() {
 
 function SellerInfoCardSkeleton() {
   return (
-    <div className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 p-6 space-y-4 animate-pulse">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 space-y-4 animate-pulse">
       <div className="flex items-center gap-4">
-        <div className="w-16 h-16 bg-neutral-200 dark:bg-neutral-700 rounded-full" />
+        <div className="w-16 h-16 bg-slate-200 dark:bg-slate-700 rounded-full" />
         <div className="flex-1 space-y-2">
-          <div className="h-4 bg-neutral-200 dark:bg-neutral-700 rounded w-3/4" />
-          <div className="h-4 bg-neutral-200 dark:bg-neutral-700 rounded w-1/2" />
+          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
+          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
         </div>
       </div>
-      <div className="h-20 bg-neutral-200 dark:bg-neutral-700 rounded" />
-      <div className="h-10 bg-neutral-200 dark:bg-neutral-700 rounded" />
+      <div className="h-20 bg-slate-200 dark:bg-slate-700 rounded" />
+      <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded" />
     </div>
   )
 }

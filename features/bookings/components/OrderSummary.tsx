@@ -43,7 +43,7 @@ export function OrderSummary({
             sizes="(max-width: 1024px) 100vw, 384px"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200 dark:from-neutral-700 dark:to-neutral-600">
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-700 dark:to-slate-600">
             <span className="text-4xl font-bold text-slate-400 dark:text-slate-300">
               {listing.title.charAt(0).toUpperCase()}
             </span>

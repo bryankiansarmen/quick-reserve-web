@@ -13,7 +13,7 @@ interface ListingDetailErrorProps {
  */
 export default function ListingDetailError({ error, reset }: ListingDetailErrorProps) {
   return (
-    <div className="min-h-screen bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4">
       <div className="max-w-md text-center">
         <div className="mb-6">
           <svg
@@ -31,11 +31,11 @@ export default function ListingDetailError({ error, reset }: ListingDetailErrorP
           </svg>
         </div>
 
-        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-2">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 mb-2">
           Something went wrong
         </h1>
 
-        <p className="text-neutral-600 dark:text-neutral-400 mb-6">
+        <p className="text-slate-600 dark:text-slate-400 mb-6">
           We encountered an error while loading this listing. Please try again.
         </p>
 
@@ -58,7 +58,7 @@ export default function ListingDetailError({ error, reset }: ListingDetailErrorP
 
           <Link
             href="/search"
-            className="px-6 py-2 rounded-lg bg-neutral-200 dark:bg-neutral-700 text-neutral-900 dark:text-neutral-50 font-medium hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors"
+            className="px-6 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-50 font-medium hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors"
           >
             Back to Search
           </Link>

@@ -150,7 +150,7 @@ export function ImageGallery({ images, title }: ImageGalleryProps) {
               onClick={() => goToImage(index)}
               className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${
                 index === activeIndex
-                  ? 'border-primary ring-2 ring-primary ring-offset-1 dark:ring-offset-neutral-900'
+                  ? 'border-primary ring-2 ring-primary ring-offset-1 dark:ring-offset-slate-900'
                   : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
               }`}
               aria-label={`View image ${index + 1}`}

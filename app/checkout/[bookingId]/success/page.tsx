@@ -126,10 +126,10 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
               </svg>
             </div>
 
-            <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-2">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 mb-2">
               Payment received
             </h1>
-            <p className="text-neutral-600 dark:text-neutral-400 mb-6">
+            <p className="text-slate-600 dark:text-slate-400 mb-6">
               We&apos;re finalizing your booking. This usually takes just a moment…
             </p>
 
