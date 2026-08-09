@@ -29,7 +29,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
   // Fetch listing — RLS ensures only the seller_id=user can see their own draft/archived
   const { data: listing, error } = await supabase
     .from('listings')
-    .select('id, title, description, category, price_cents, location, booking_mode, status, seller_id')
+    .select('id, title, description, category, price_cents, location, booking_mode, status, seller_id, images')
     .eq('id', id)
     .single()
 
@@ -73,6 +73,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
               price_cents: listing.price_cents,
               location: listing.location,
               booking_mode: listing.booking_mode as (typeof BOOKING_MODES)[number],
+              images: listing.images ?? undefined,
             }}
           />
         </section>
