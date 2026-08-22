@@ -33,7 +33,7 @@ export function OrderSummary({
   return (
     <aside className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden lg:sticky lg:top-8">
       {/* Listing image */}
-      <div className="relative aspect-[4/3] bg-slate-100 dark:bg-slate-700">
+      <div className="relative aspect-[4/3] bg-slate-100 dark:bg-slate-700 overflow-hidden">
         {listing.image && isAllowedImageSrc(listing.image) ? (
           <Image
             src={listing.image}
