@@ -6,6 +6,8 @@ const PLACEHOLDER_IMAGE = '/placeholder-listing.svg'
 const ALLOWED_REMOTE_PATTERNS = [
   { protocol: 'http', hostname: '127.0.0.1', port: '54321' },
   { protocol: 'https', hostname: '*.supabase.co' },
+  { protocol: 'https', hostname: 'images.unsplash.com' },
+  { protocol: 'https', hostname: '*.unsplash.com' },
 ]
 
 /**
@@ -27,7 +29,9 @@ export function isAllowedImageSrc(src: string): boolean {
     if (pattern.protocol !== url.protocol.replace(':', '')) return false
     if (pattern.hostname === '*') return true
     if (pattern.hostname.startsWith('*.')) {
-      return url.hostname.endsWith(pattern.hostname.slice(1))
+      const suffix = pattern.hostname.slice(1)
+      const baseHost = pattern.hostname.slice(2)
+      return url.hostname.endsWith(suffix) || url.hostname === baseHost
     }
     if (url.hostname !== pattern.hostname) return false
     return !pattern.port || url.port === pattern.port

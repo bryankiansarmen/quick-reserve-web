@@ -24,6 +24,15 @@ describe('image URL sanitizer', () => {
       ).toBe(true)
     })
 
+    it('allows Unsplash image hosts', () => {
+      expect(
+        isAllowedImageSrc('https://images.unsplash.com/photo-1475721027785-f74eccf877e2'),
+      ).toBe(true)
+      expect(
+        isAllowedImageSrc('https://unsplash.com/photos/123'),
+      ).toBe(true)
+    })
+
     it('rejects unconfigured hosts', () => {
       expect(isAllowedImageSrc('https://example.com/first.jpg')).toBe(false)
       expect(isAllowedImageSrc('https://cdn.example.org/photo.png')).toBe(false)
