@@ -8,10 +8,10 @@ export const metadata = {
 
 export default function SignupPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
       <Suspense fallback={<div className="text-center text-slate-500">Loading form...</div>}>
         <SignupForm />
       </Suspense>
-    </main>
+    </div>
   )
 }

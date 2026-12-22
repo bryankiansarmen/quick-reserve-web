@@ -90,7 +90,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <BackButton
           label="Back to Listing"
@@ -123,7 +123,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   )
 }
 
@@ -133,7 +133,7 @@ function UnavailableState({
   message?: string
 }) {
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4">
       <div className="max-w-md text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 mb-4">
           Booking unavailable
@@ -143,6 +143,6 @@ function UnavailableState({
           Browse listings
         </Button>
       </div>
-    </main>
+    </div>
   )
 }

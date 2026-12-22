@@ -58,7 +58,7 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
     checkout.booking.status === 'confirmed' || checkout.booking.status === 'completed'
 
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md text-center">
         {isConfirmed ? (
           <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8">
@@ -146,13 +146,13 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }
 
 function StatusCard({ title, body }: { title: string; body: string }) {
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 mb-4">
           {title}
@@ -162,6 +162,6 @@ function StatusCard({ title, body }: { title: string; body: string }) {
           Browse listings
         </Button>
       </div>
-    </main>
+    </div>
   )
 }
