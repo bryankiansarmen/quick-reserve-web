@@ -22,10 +22,16 @@ export function SearchPageClient({
   const [error, setError] = useState<string | null>(null)
   const [filtersKey, setFiltersKey] = useState(0)
   const currentFilters = useRef<ListingSearchParams>(initialFilters)
+  const abortRef = useRef<AbortController | null>(null)
+  const resultsRef = useRef<HTMLElement>(null)
 
   const fetchResults = useCallback(
     async (filters: ListingSearchParams) => {
       currentFilters.current = filters
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+      const isStale = () => abortRef.current !== controller
       setIsLoading(true)
       setError(null)
 
@@ -39,19 +45,27 @@ export function SearchPageClient({
 
         router.push(`/search?${params.toString()}`, { scroll: false })
 
-        const response = await fetch(`/api/listings?${params.toString()}`)
+        const response = await fetch(`/api/listings?${params.toString()}`, {
+          signal: controller.signal,
+        })
+
+        if (isStale()) return
 
         if (!response.ok) {
           throw new Error('Failed to fetch listings')
         }
 
         const data: PaginatedListingsResponse = await response.json()
+        if (isStale()) return
         setResults(data)
       } catch (err) {
+        if (isStale() || (err instanceof DOMException && err.name === 'AbortError')) {
+          return
+        }
         console.error('Search error:', err)
         setError('Failed to load listings. Please try again.')
       } finally {
-        setIsLoading(false)
+        if (!isStale()) setIsLoading(false)
       }
     },
     [router]
@@ -75,6 +89,7 @@ export function SearchPageClient({
 
   const handleReset = useCallback(() => {
     setFiltersKey((k) => k + 1)
+    resultsRef.current?.focus()
     fetchResults({ sort: 'newest', page: 1 })
   }, [fetchResults])
 
@@ -90,7 +105,12 @@ export function SearchPageClient({
         </div>
       </aside>
 
-      <section aria-label="Search results" className="lg:col-span-3">
+      <section
+        ref={resultsRef}
+        tabIndex={-1}
+        aria-label="Search results"
+        className="lg:col-span-3 outline-none"
+      >
         {error && (
           <div className="mb-6 p-4 bg-danger/10 border border-danger rounded-lg">
             <p className="text-danger font-medium">{error}</p>

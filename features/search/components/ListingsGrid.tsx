@@ -23,36 +23,41 @@ export function ListingsGrid({
   const { page, pageSize, total } = pagination
   const totalPages = Math.ceil(total / pageSize)
 
-  if (!isLoading && data.length === 0) {
-    return (
-      <EmptyState
-        icon={SearchX}
-        title="No listings match your filters"
-        description="Try a different date, widen your price range, or clear filters."
-        action={
-          <Button variant="secondary" onClick={onReset}>
-            Reset filters
-          </Button>
-        }
-      />
-    )
-  }
+  const isEmpty = !isLoading && data.length === 0
+
+  // One persistent live region so both result counts and "no results" are announced.
+  const status = (
+    <p className="text-sm text-fg-muted" aria-live="polite">
+      {isLoading ? (
+        'Loading...'
+      ) : isEmpty ? (
+        <span className="sr-only">No listings match your filters.</span>
+      ) : (
+        <>
+          Showing {((page - 1) * pageSize) + 1}–
+          {Math.min(page * pageSize, total)} of {total} listings
+        </>
+      )}
+    </p>
+  )
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-fg-muted" aria-live="polite">
-          {isLoading ? (
-            'Loading...'
-          ) : (
-            <>
-              Showing {((page - 1) * pageSize) + 1}–
-              {Math.min(page * pageSize, total)} of {total} listings
-            </>
-          )}
-        </p>
-      </div>
+      <div className="flex items-center justify-between">{status}</div>
 
+      {isEmpty ? (
+        <EmptyState
+          icon={SearchX}
+          title="No listings match your filters"
+          description="Try a different date, widen your price range, or clear filters."
+          action={
+            <Button variant="secondary" onClick={onReset}>
+              Reset filters
+            </Button>
+          }
+        />
+      ) : (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
         {isLoading ? (
           Array.from({ length: pageSize }).map((_, i) => (
@@ -135,6 +140,8 @@ export function ListingsGrid({
             Next
           </Button>
         </nav>
+      )}
+        </>
       )}
     </div>
   )

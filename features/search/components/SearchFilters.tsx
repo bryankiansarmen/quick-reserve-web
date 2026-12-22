@@ -14,6 +14,38 @@ interface SearchFiltersProps {
   onFilterChange: (filters: ListingSearchParams) => void
 }
 
+interface FilterValues {
+  category: string
+  location: string
+  minPrice: string
+  maxPrice: string
+  date: string
+  sort: string
+}
+
+/** Builds validated search params from raw input values; null when invalid. */
+function buildFilters(v: FilterValues): ListingSearchParams | null {
+  const minPriceCents = v.minPrice ? dollarsToCents(v.minPrice) : undefined
+  const maxPriceCents = v.maxPrice ? dollarsToCents(v.maxPrice) : undefined
+
+  const filters: ListingSearchParams = {
+    ...(v.category && { category: v.category as ListingCategory }),
+    ...(v.location && { location: v.location }),
+    ...(minPriceCents !== null && minPriceCents !== undefined && {
+      minPrice: minPriceCents,
+    }),
+    ...(maxPriceCents !== null && maxPriceCents !== undefined && {
+      maxPrice: maxPriceCents,
+    }),
+    ...(v.date && { date: v.date }),
+    sort: v.sort as ListingSearchParams['sort'],
+    page: 1,
+  }
+
+  const result = searchQuerySchema.safeParse(filters)
+  return result.success ? result.data : null
+}
+
 export function SearchFilters({
   initialFilters,
   onFilterChange,
@@ -29,38 +61,26 @@ export function SearchFilters({
   const [date, setDate] = useState(initialFilters.date || '')
   const [sort, setSort] = useState(initialFilters.sort || 'newest')
   const [open, setOpen] = useState(false)
-  const isFirstRender = useRef(true)
 
   const activeCount = [category, location, minPrice, maxPrice, date].filter(Boolean).length
 
+  // Last filter set sent to the parent (or already rendered server-side).
+  // Emitting only on change makes mount, StrictMode re-runs and Reset no-ops.
+  const lastEmitted = useRef<string | null>(null)
+  if (lastEmitted.current === null) {
+    lastEmitted.current = JSON.stringify(
+      buildFilters({ category, location, minPrice, maxPrice, date, sort })
+    )
+  }
+
   useEffect(() => {
-    // Skip the mount run: initial results were already server-rendered.
-    if (isFirstRender.current) {
-      isFirstRender.current = false
-      return
-    }
     const timer = setTimeout(() => {
-      const minPriceCents = minPrice ? dollarsToCents(minPrice) : undefined
-      const maxPriceCents = maxPrice ? dollarsToCents(maxPrice) : undefined
-
-      const filters: ListingSearchParams = {
-        ...(category && { category: category as ListingCategory }),
-        ...(location && { location }),
-        ...(minPriceCents !== null && minPriceCents !== undefined && {
-          minPrice: minPriceCents,
-        }),
-        ...(maxPriceCents !== null && maxPriceCents !== undefined && {
-          maxPrice: maxPriceCents,
-        }),
-        ...(date && { date }),
-        sort: sort as typeof sort,
-        page: 1,
-      }
-
-      const result = searchQuerySchema.safeParse(filters)
-      if (result.success) {
-        onFilterChange(result.data)
-      }
+      const data = buildFilters({ category, location, minPrice, maxPrice, date, sort })
+      if (!data) return
+      const serialized = JSON.stringify(data)
+      if (serialized === lastEmitted.current) return
+      lastEmitted.current = serialized
+      onFilterChange(data)
     }, 300)
 
     return () => clearTimeout(timer)
@@ -73,7 +93,9 @@ export function SearchFilters({
     setMaxPrice('')
     setDate('')
     setSort('newest')
-    onFilterChange({ sort: 'newest', page: 1 })
+    const data = { sort: 'newest' as const, page: 1 }
+    lastEmitted.current = JSON.stringify(searchQuerySchema.parse(data))
+    onFilterChange(data)
   }, [onFilterChange])
 
   const minDate = new Date().toISOString().split('T')[0]

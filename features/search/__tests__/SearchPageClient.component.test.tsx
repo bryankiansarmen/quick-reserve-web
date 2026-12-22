@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SearchPageClient } from '../components/SearchPageClient'
 import type {
@@ -63,6 +64,7 @@ describe('SearchPageClient', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('does not fetch on mount', async () => {
@@ -149,6 +151,8 @@ describe('SearchPageClient', () => {
     expect(toggle).toHaveTextContent(/^Filters$/)
     expect(toggle).toHaveAttribute('aria-controls', 'search-filters')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.change(screen.getByLabelText('Category'), {
       target: { value: 'meeting-room' },
@@ -156,5 +160,75 @@ describe('SearchPageClient', () => {
     expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(
       'Filters (1)'
     )
+  })
+
+  it('does not fetch on mount under StrictMode', async () => {
+    fetchMock.mockImplementation(() => okResponse(fixture))
+    render(
+      <StrictMode>
+        <SearchPageClient initialData={fixture} initialFilters={initialFilters} />
+      </StrictMode>
+    )
+    await advance(500)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sidebar Reset fetches exactly once', async () => {
+    fetchMock.mockImplementation(() => okResponse(fixture))
+    renderClient()
+
+    fireEvent.change(screen.getByLabelText('Category'), {
+      target: { value: 'event-venue' },
+    })
+    await advance(300)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByLabelText('Reset all filters'))
+    await advance(500)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(lastUrl()).not.toContain('category')
+  })
+
+  it('ignores a stale response that resolves after a newer one', async () => {
+    const second: PaginatedListingsResponse = {
+      data: [{ ...listing, id: '2', title: 'Second Result' }],
+      pagination: { page: 1, pageSize: 20, total: 1 },
+    }
+    const first: PaginatedListingsResponse = {
+      data: [{ ...listing, id: '3', title: 'First Result' }],
+      pagination: { page: 1, pageSize: 20, total: 1 },
+    }
+    let resolveFirst!: (v: unknown) => void
+    fetchMock
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+      .mockImplementationOnce(() => okResponse(second))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderClient()
+
+    fireEvent.change(screen.getByLabelText('Category'), {
+      target: { value: 'event-venue' },
+    })
+    await advance(300)
+    fireEvent.change(screen.getByLabelText('Category'), {
+      target: { value: 'meeting-room' },
+    })
+    await advance(300)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Second Result')).toBeInTheDocument()
+
+    await act(async () => {
+      resolveFirst({ ok: true, json: () => Promise.resolve(first) })
+    })
+    expect(screen.getByText('Second Result')).toBeInTheDocument()
+    expect(screen.queryByText('First Result')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument()
+  })
+
+  it('moves focus to the results region after empty-state reset', async () => {
+    fetchMock.mockImplementation(() => okResponse(empty))
+    renderClient(empty)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    await advance(0)
+    expect(screen.getByRole('region', { name: 'Search results' })).toHaveFocus()
   })
 })
