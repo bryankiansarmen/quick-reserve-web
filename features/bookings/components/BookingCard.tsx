@@ -5,18 +5,13 @@ import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
 import { isAllowedImageSrc } from '@/lib/utils/image'
 import { ReviewButton } from '@/features/reviews/components/ReviewButton'
 import { CancelBookingButton } from './CancelBookingButton'
+import { StatusBadge } from '@/components/ui/StatusBadge'
 import type { BuyerBookingListItem } from '../types'
 
 interface BookingCardProps {
   booking: BuyerBookingListItem
 }
 
-const statusStyles: Record<BuyerBookingListItem['status'], string> = {
-  pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-  confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-  cancelled: 'bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-400',
-  completed: 'bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-400',
-}
 
 /**
  * BookingCard: single buyer booking row for the dashboard.
@@ -79,11 +74,7 @@ export function BookingCard({ booking }: BookingCardProps) {
                 <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
                   {listing.title}
                 </h2>
-                <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusStyles[status]}`}
-                >
-                  {status}
-                </span>
+                <StatusBadge status={status} />
               </div>
               <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
                 {listing.location}

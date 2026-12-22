@@ -2,15 +2,11 @@ import Image from 'next/image'
 import { formatPrice } from '@/lib/utils/currency'
 import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
 import { isAllowedImageSrc } from '@/lib/utils/image'
+import { StatusBadge } from '@/components/ui/StatusBadge'
 import type { SellerEarningsBooking } from '../types'
 
 interface SellerEarningsCardProps {
   booking: SellerEarningsBooking
-}
-
-const statusStyles: Record<SellerEarningsBooking['status'], string> = {
-  confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-  completed: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
 }
 
 /**
@@ -56,11 +52,7 @@ export function SellerEarningsCard({ booking }: SellerEarningsCardProps) {
                 <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
                   {listing.title}
                 </h2>
-                <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusStyles[status]}`}
-                >
-                  {status}
-                </span>
+                <StatusBadge status={status} />
               </div>
               <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
                 {listing.location}

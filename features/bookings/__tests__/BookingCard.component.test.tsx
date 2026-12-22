@@ -36,7 +36,7 @@ describe('BookingCard Component', () => {
 
     expect(screen.getByText('Sunlit Photography Studio')).toBeInTheDocument()
     expect(screen.getByText('Downtown')).toBeInTheDocument()
-    expect(screen.getByText('confirmed')).toBeInTheDocument()
+    expect(screen.getByText('Confirmed')).toBeInTheDocument()
   })
 
   it('renders the formatted amount', () => {

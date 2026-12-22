@@ -43,7 +43,7 @@ describe('SellerBookingCard Component', () => {
 
     expect(screen.getByText('Sunlit Photography Studio')).toBeInTheDocument()
     expect(screen.getByText('Downtown')).toBeInTheDocument()
-    expect(screen.getByText('confirmed')).toBeInTheDocument()
+    expect(screen.getByText('Confirmed')).toBeInTheDocument()
     expect(screen.getByText(/Booked by/)).toBeInTheDocument()
     expect(screen.getByText('Devon Renter')).toBeInTheDocument()
   })

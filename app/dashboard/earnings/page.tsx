@@ -5,6 +5,9 @@ import { createClient } from '@/lib/supabase/server'
 import { getSellerEarnings } from '@/features/bookings/queries'
 import { SellerEarningsCard } from '@/features/bookings/components/SellerEarningsCard'
 import { formatPrice } from '@/lib/utils/currency'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Button } from '@/components/ui/Button'
+import { Wallet } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -102,11 +105,16 @@ export default async function SellerEarningsPage() {
               ))}
             </ul>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                No earnings yet. Confirmed and completed bookings will appear here.
-              </p>
-            </div>
+            <EmptyState
+              icon={Wallet}
+              title="No earnings yet"
+              description="Confirmed and completed bookings will appear here."
+              action={
+                <Button asChild href="/dashboard/listings">
+                  View your listings
+                </Button>
+              }
+            />
           )}
         </section>
       </div>

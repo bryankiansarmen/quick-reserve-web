@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getBuyerBookings } from '@/features/bookings/queries'
 import { BookingCard } from '@/features/bookings/components/BookingCard'
 import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { CalendarX } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -72,9 +74,9 @@ export default async function BuyerBookingsPage() {
             </ul>
           ) : (
             <BookingSectionEmpty
-              message="You have no upcoming bookings."
-              actionHref="/search"
-              actionLabel="Browse spaces"
+              title="You have no upcoming bookings"
+              description="Find a space and book your next slot."
+              withAction
             />
           )}
         </section>
@@ -94,7 +96,7 @@ export default async function BuyerBookingsPage() {
               ))}
             </ul>
           ) : (
-            <BookingSectionEmpty message="No past bookings yet." />
+            <BookingSectionEmpty title="No past bookings yet" />
           )}
         </section>
       </div>
@@ -103,22 +105,26 @@ export default async function BuyerBookingsPage() {
 }
 
 function BookingSectionEmpty({
-  message,
-  actionHref,
-  actionLabel,
+  title,
+  description,
+  withAction,
 }: {
-  message: string
-  actionHref?: string
-  actionLabel?: string
+  title: string
+  description?: string
+  withAction?: boolean
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
-      <p className="text-sm text-slate-500 dark:text-slate-400">{message}</p>
-      {actionHref && actionLabel && (
-          <Button asChild className="mt-4" href="/search">
+    <EmptyState
+      icon={CalendarX}
+      title={title}
+      description={description}
+      action={
+        withAction ? (
+          <Button asChild href="/search">
             Browse spaces
           </Button>
-      )}
-    </div>
+        ) : undefined
+      }
+    />
   )
 }

@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getSellerBookings } from '@/features/bookings/queries'
 import { SellerBookingCard } from '@/features/bookings/components/SellerBookingCard'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Inbox } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -81,7 +83,10 @@ export default async function SellerBookingsPage() {
               ))}
             </ul>
           ) : (
-            <SellerSectionEmpty message="No bookings waiting for a decision." />
+            <SellerSectionEmpty
+              title="No bookings waiting for a decision"
+              description="New booking requests will appear here."
+            />
           )}
         </section>
 
@@ -100,7 +105,7 @@ export default async function SellerBookingsPage() {
               ))}
             </ul>
           ) : (
-            <SellerSectionEmpty message="No past bookings yet." />
+            <SellerSectionEmpty title="No past bookings yet" />
           )}
         </section>
       </div>
@@ -108,10 +113,6 @@ export default async function SellerBookingsPage() {
   )
 }
 
-function SellerSectionEmpty({ message }: { message: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
-      <p className="text-sm text-slate-500 dark:text-slate-400">{message}</p>
-    </div>
-  )
+function SellerSectionEmpty({ title, description }: { title: string; description?: string }) {
+  return <EmptyState icon={Inbox} title={title} description={description} />
 }
