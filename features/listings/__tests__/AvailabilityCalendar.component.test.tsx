@@ -264,6 +264,41 @@ describe('AvailabilityCalendar Component', () => {
       expect(onSlotSelect).toHaveBeenLastCalledWith('a')
     })
 
+    it('tab stop is the checked chip even after focusing another chip', async () => {
+      const user = userEvent.setup()
+      const slots = [
+        slot('a', '2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z'),
+        slot('b', '2026-07-28T11:00:00Z', '2026-07-28T12:00:00Z'),
+        slot('c', '2026-07-28T14:00:00Z', '2026-07-28T15:00:00Z'),
+      ]
+      render(
+        <>
+          <button type="button">before</button>
+          <Harness slots={slots} onSlotSelect={vi.fn()} />
+          <button type="button">after</button>
+        </>,
+      )
+      const radios = screen.getAllByRole('radio')
+
+      await user.click(radios[2])
+      expect(radios[2]).toHaveAttribute('aria-checked', 'true')
+
+      // Arrow away from the checked chip without selecting
+      await user.keyboard('{ArrowLeft}')
+      expect(radios[1]).toHaveFocus()
+      expect(radios[2]).toHaveAttribute('tabindex', '0')
+      expect(radios[1]).toHaveAttribute('tabindex', '-1')
+
+      // Leave the group backwards, then Tab back in: lands on the checked radio
+      await user.tab({ shift: true })
+      expect(screen.getByRole('button', { name: 'before' })).toHaveFocus()
+      await user.tab()
+      expect(radios[2]).toHaveFocus()
+      // And the group is a single tab stop
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'after' })).toHaveFocus()
+    })
+
     it('booked chip is aria-disabled and not selectable', async () => {
       const user = userEvent.setup()
       const onSlotSelect = vi.fn()

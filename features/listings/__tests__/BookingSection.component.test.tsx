@@ -66,6 +66,13 @@ describe('BookingSection Component', () => {
     expect(panel().getByRole('button', { name: /Request to Book/i })).toBeInTheDocument()
   })
 
+  it('shows the panel CTA only at lg so the mobile bar holds the single CTA', () => {
+    renderSection()
+    const panelCta = panel().getByRole('button', { name: /Book Now/i })
+    expect(panelCta.parentElement).toHaveClass('hidden', 'lg:block')
+    expect(screen.getByTestId('mobile-booking-bar')).toHaveClass('lg:hidden')
+  })
+
   it('disables Book button until a slot is selected', () => {
     renderSection()
     expect(panel().getByRole('button', { name: /Book Now/i })).toBeDisabled()

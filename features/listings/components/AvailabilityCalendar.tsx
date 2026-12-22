@@ -75,7 +75,7 @@ export function AvailabilityCalendar({
                 <h3
                   id={headingId}
                   tabIndex={headingTabIndex}
-                  className="mb-3 font-semibold text-fg focus:outline-none"
+                  className="mb-3 rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
                 >
                   {dateLabel}
                 </h3>
@@ -134,10 +134,11 @@ function SlotRadioGroup({
   const selectedInGroup = freeSlots.find(slot => slot.id === selectedSlotId)
   const [activeId, setActiveId] = useState<string | null>(null)
 
-  // The single tabbable chip: last focused free chip, else the selected one, else the first free one.
+  // The single tabbable chip (APG radio group): the checked chip, else the last
+  // focused free chip, else the first free one.
   const tabbableId =
-    (activeId && freeSlots.some(slot => slot.id === activeId) ? activeId : null) ??
     selectedInGroup?.id ??
+    (activeId && freeSlots.some(slot => slot.id === activeId) ? activeId : null) ??
     freeSlots[0]?.id ??
     null
 
@@ -241,12 +242,12 @@ function ReadOnlyDate({
         <h3
           id={headingId}
           tabIndex={headingTabIndex}
-          className="font-semibold text-fg focus:outline-none"
+          className="rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
         >
           {dateLabel}
         </h3>
       </div>
-      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+      <div className="divide-y [&>*]:border-default">
         {slots.map(slot => (
           <div
             key={slot.id}

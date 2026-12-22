@@ -178,7 +178,8 @@ export function BookingSection({
               )}
             </p>
 
-            {cta}
+            {/* Below lg the mobile bar carries the only CTA (one primary action per screen). */}
+            <div className="hidden lg:block">{cta}</div>
 
             {state.error && (
               <div
