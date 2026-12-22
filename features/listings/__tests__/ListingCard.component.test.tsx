@@ -34,10 +34,17 @@ describe('ListingCard', () => {
 
     expect(screen.getByText('4.8')).toBeInTheDocument()
     expect(screen.getByText('(12)')).toBeInTheDocument()
-    expect(screen.getByText('★')).toBeInTheDocument()
   })
 
-  it('hides rating when no reviews exist', () => {
+  it('rating has accessible label', () => {
+    render(
+      <ListingCard listing={{ ...mockListing, avg_rating: 4.5, review_count: 12 }} />,
+    )
+
+    expect(screen.getByLabelText('Rated 4.5 out of 5 from 12 reviews')).toBeInTheDocument()
+  })
+
+  it('shows New when there are no reviews', () => {
     const noReviewsListing: ListingSearchResult = {
       ...mockListing,
       review_count: 0,
@@ -46,8 +53,21 @@ describe('ListingCard', () => {
 
     render(<ListingCard listing={noReviewsListing} />)
 
-    expect(screen.queryByText('★')).not.toBeInTheDocument()
+    expect(screen.getByText('New')).toBeInTheDocument()
     expect(screen.queryByText('(0)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Rated/)).not.toBeInTheDocument()
+  })
+
+  it('shows Instant Book chip for instant listings', () => {
+    render(<ListingCard listing={{ ...mockListing, booking_mode: 'instant' }} />)
+
+    expect(screen.getByText('Instant Book')).toBeInTheDocument()
+  })
+
+  it('no chip for request listings', () => {
+    render(<ListingCard listing={{ ...mockListing, booking_mode: 'request' }} />)
+
+    expect(screen.queryByText('Instant Book')).not.toBeInTheDocument()
   })
 
   it('links to listing detail page', () => {

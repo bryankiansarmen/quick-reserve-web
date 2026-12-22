@@ -37,7 +37,7 @@ export async function searchListings(
   let query = supabase
     .from('published_listings_with_rating')
     .select(
-      'id, title, price_cents, location, images, created_at, avg_rating, review_count',
+      'id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode',
       { count: 'exact' },
     )
     .eq('status', 'published')
@@ -151,6 +151,7 @@ export async function searchListings(
         images: row.images || [],
         avg_rating: Number(row.avg_rating ?? 0),
         review_count: Number(row.review_count ?? 0),
+        booking_mode: row.booking_mode ?? undefined,
       })
     }
   }
@@ -314,7 +315,7 @@ export async function getSimilarListings(
 
   const { data, error } = await supabase
     .from('published_listings_with_rating')
-    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count')
+    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode')
     .eq('status', 'published')
     .eq('category', category)
     .neq('id', excludeId)
@@ -337,5 +338,6 @@ export async function getSimilarListings(
     images: row.images || [],
     avg_rating: Number(row.avg_rating ?? 0),
     review_count: Number(row.review_count ?? 0),
+    booking_mode: row.booking_mode ?? undefined,
   }))
 }

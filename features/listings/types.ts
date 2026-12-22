@@ -45,6 +45,7 @@ export interface ListingSearchResult {
   images: string[]
   avg_rating: number // Placeholder 0 (bookings/reviews)
   review_count: number // Placeholder 0
+  booking_mode?: 'instant' | 'request'
 }
 
 export interface PaginatedListingsResponse {

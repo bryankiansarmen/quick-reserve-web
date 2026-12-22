@@ -12,7 +12,7 @@ export async function getFeaturedListings(limit = 8): Promise<ListingSearchResul
 
   const { data, error } = await supabase
     .from('published_listings_with_rating')
-    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count')
+    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode')
     .eq('status', 'published')
     .order('created_at', { ascending: false })
     .limit(limit)
@@ -33,6 +33,7 @@ export async function getFeaturedListings(limit = 8): Promise<ListingSearchResul
     images: row.images || [],
     avg_rating: Number(row.avg_rating ?? 0),
     review_count: Number(row.review_count ?? 0),
+    booking_mode: row.booking_mode ?? undefined,
   }))
 }
 
