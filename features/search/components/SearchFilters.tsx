@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback, useEffect } from 'react'
+import { Field, Input, Select } from '@/components/ui/Field'
 import { CATEGORY_OPTIONS } from '@/lib/constants/categories'
 import { dollarsToCents } from '@/lib/utils/currency'
 import { searchQuerySchema, type ListingCategory } from '@/features/listings/validation'
@@ -69,36 +70,25 @@ export function SearchFilters({
   const minDate = new Date().toISOString().split('T')[0]
 
   return (
-    <div className="space-y-6 p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+    <div className="space-y-6 rounded-2xl border border-default bg-surface p-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">
-          Filters
-        </h2>
+        <h2 className="text-lg font-semibold text-fg">Filters</h2>
         <button
           type="button"
           onClick={handleReset}
           disabled={isLoading}
-          className="text-sm text-slate-700 dark:text-slate-300 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+          className="text-sm text-fg hover:underline focus:outline-none focus-visible:ring-2 ring-primary disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Reset all filters"
         >
           Reset
         </button>
       </div>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="category"
-          className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-        >
-          Category
-        </label>
-        <select
-          id="category"
+      <Field id="category" label="Category">
+        <Select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           disabled={isLoading}
-          className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="Filter by category"
         >
           <option value="">All Categories</option>
           {CATEGORY_OPTIONS.map((opt) => (
@@ -106,106 +96,69 @@ export function SearchFilters({
               {opt.label}
             </option>
           ))}
-        </select>
-      </div>
+        </Select>
+      </Field>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="location"
-          className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-        >
-          Location
-        </label>
-        <input
+      <Field id="location" label="Location">
+        <Input
           type="text"
-          id="location"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           placeholder="Enter city or area"
           disabled={isLoading}
-          className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="Filter by location"
         />
-      </div>
+      </Field>
 
       <fieldset className="space-y-2">
-        <legend className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-          Price Range ($/hour)
-        </legend>
+        <legend className="block text-sm font-medium text-fg">Price Range ($/hour)</legend>
         <div className="grid grid-cols-2 gap-2">
-          <label htmlFor="minPrice" className="sr-only">
-            Minimum price
-          </label>
-          <input
-            id="minPrice"
-            type="number"
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            placeholder="Min"
-            min="0"
-            step="1"
-            disabled={isLoading}
-            className="px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="Minimum price"
-          />
-          <label htmlFor="maxPrice" className="sr-only">
-            Maximum price
-          </label>
-          <input
-            id="maxPrice"
-            type="number"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            placeholder="Max"
-            min="0"
-            step="1"
-            disabled={isLoading}
-            className="px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="Maximum price"
-          />
+          <Field id="minPrice" label="Minimum price" srOnlyLabel>
+            <Input
+              type="number"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              placeholder="Min"
+              min="0"
+              step="1"
+              disabled={isLoading}
+            />
+          </Field>
+          <Field id="maxPrice" label="Maximum price" srOnlyLabel>
+            <Input
+              type="number"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              placeholder="Max"
+              min="0"
+              step="1"
+              disabled={isLoading}
+            />
+          </Field>
         </div>
       </fieldset>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="date"
-          className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-        >
-          Available Date
-        </label>
-        <input
+      <Field id="date" label="Available Date">
+        <Input
           type="date"
-          id="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
           min={minDate}
           disabled={isLoading}
-          className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="Filter by available date"
         />
-      </div>
+      </Field>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="sort"
-          className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-        >
-          Sort By
-        </label>
-        <select
-          id="sort"
+      <Field id="sort" label="Sort By">
+        <Select
           value={sort}
           onChange={(e) => setSort(e.target.value as typeof sort)}
           disabled={isLoading}
-          className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="Sort results by"
         >
           <option value="newest">Newest</option>
           <option value="price_asc">Price: Low to High</option>
           <option value="price_desc">Price: High to Low</option>
           <option value="rating_desc">Highest Rated</option>
-        </select>
-      </div>
+        </Select>
+      </Field>
     </div>
   )
 }

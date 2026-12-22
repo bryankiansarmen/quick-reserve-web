@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Field, Textarea } from '@/components/ui/Field'
 
 const MAX_COMMENT_LENGTH = 1000
 
@@ -170,26 +172,25 @@ export function ReviewDialog({
 
           {/* Comment */}
           <div className="mt-4">
-            <label
-              htmlFor="review-comment"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Your review <span className="text-slate-400">(optional)</span>
-            </label>
-            <textarea
+            <Field
               id="review-comment"
-              rows={4}
-              maxLength={MAX_COMMENT_LENGTH}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white"
-            />
-            <p className="mt-1 text-right text-xs text-slate-400">
+              label={
+                <>
+                  Your review <span className="text-fg-muted">(optional)</span>
+                </>
+              }
+              error={fieldErrors.comment?.[0]}
+            >
+              <Textarea
+                rows={4}
+                maxLength={MAX_COMMENT_LENGTH}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+            </Field>
+            <p className="mt-1 text-right text-xs text-fg-muted">
               {comment.length}/{MAX_COMMENT_LENGTH}
             </p>
-            {fieldErrors.comment && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.comment[0]}</p>
-            )}
           </div>
 
           {error && (
@@ -199,21 +200,12 @@ export function ReviewDialog({
           )}
 
           <div className="mt-6 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
-            >
+            <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSubmitting ? 'Submitting…' : 'Submit review'}
-            </button>
+            </Button>
+            <Button type="submit" loading={isSubmitting} loadingLabel="Submitting…">
+              Submit review
+            </Button>
           </div>
         </form>
       </div>

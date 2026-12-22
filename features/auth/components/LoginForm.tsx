@@ -3,6 +3,9 @@
 import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { Button } from '@/components/ui/Button'
+import { Field, Input } from '@/components/ui/Field'
+import { PasswordInput } from './PasswordInput'
 import { loginWithEmail, loginWithGoogle } from '../actions'
 
 export function LoginForm() {
@@ -43,12 +46,14 @@ export function LoginForm() {
         </div>
       )}
 
-      <button
+      <Button
         type="button"
         id="google-signin-btn"
+        variant="secondary"
+        fullWidth
         onClick={handleGoogleLogin}
         disabled={googleLoading || isPending}
-        className="flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
+        className="gap-3"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24">
           <path
@@ -69,7 +74,7 @@ export function LoginForm() {
           />
         </svg>
         {googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}
-      </button>
+      </Button>
 
       <div className="relative flex items-center justify-center">
         <div className="absolute inset-0 flex items-center">
@@ -83,50 +88,35 @@ export function LoginForm() {
       <form action={formAction} className="space-y-4">
         <input type="hidden" name="redirectTo" value={redirectTo} />
 
-        <div>
-          <label
-            htmlFor="email"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Email address
-          </label>
-          <input
-            id="email"
+        <Field id="email" label="Email address">
+          <Input
             name="email"
             type="email"
             autoComplete="email"
             required
             placeholder="you@example.com"
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Password
-          </label>
-          <input
-            id="password"
+        <Field id="password" label="Password">
+          <PasswordInput
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             placeholder="••••••••"
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
           />
-        </div>
+        </Field>
 
-        <button
+        <Button
           type="submit"
           id="login-submit-btn"
-          disabled={isPending || googleLoading}
-          className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 transition-colors"
+          fullWidth
+          loading={isPending}
+          loadingLabel="Signing in…"
+          disabled={googleLoading}
         >
-          {isPending ? 'Signing in...' : 'Sign in'}
-        </button>
+          Sign in
+        </Button>
       </form>
 
       <div className="text-center text-sm text-slate-600 dark:text-slate-400">
