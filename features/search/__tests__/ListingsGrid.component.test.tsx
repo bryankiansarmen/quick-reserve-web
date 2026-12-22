@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { ListingsGrid } from '../components/ListingsGrid'
@@ -166,14 +166,19 @@ describe('ListingsGrid', () => {
     expect(screen.getByText(/Showing 21–40 of 45 listings/)).toBeInTheDocument()
   })
 
-  it('marks current page as disabled', () => {
+  it('marks current page with aria-current and keeps it focusable but inert', () => {
+    const onPageChange = vi.fn()
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
+      <ListingsGrid results={mockResults} onPageChange={onPageChange} onReset={vi.fn()} />
     )
 
     const currentPageButton = screen.getByLabelText('Page 1') as HTMLButtonElement
-    expect(currentPageButton).toBeDisabled()
+    expect(currentPageButton).not.toBeDisabled()
     expect(currentPageButton).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(currentPageButton)
+    expect(onPageChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText('Page 2'))
+    expect(onPageChange).toHaveBeenCalledWith(2)
   })
 
   it('does not render pagination when only one page', () => {

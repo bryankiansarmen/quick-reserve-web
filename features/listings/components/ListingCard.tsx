@@ -32,7 +32,7 @@ export function ListingCard({ listing }: ListingCardProps) {
   // it must carry every fact a renter needs: price, booking mode and rating.
   const ratingLabel =
     listing.review_count > 0
-      ? `rated ${listing.avg_rating.toFixed(1)} out of 5 from ${listing.review_count} reviews`
+      ? `rated ${listing.avg_rating.toFixed(1)} out of 5 from ${listing.review_count} review${listing.review_count === 1 ? '' : 's'}`
       : 'new listing'
   const accessibleName = [
     `View details for ${listing.title}`,

@@ -20,6 +20,14 @@ describe('AvailabilityCalendar Component', () => {
     updated_at: new Date().toISOString(),
   })
 
+  it('slot chips use a theme-aware focus ring offset (no white halo in dark mode)', () => {
+    const slots = [createSlot('2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z')]
+    render(<AvailabilityCalendar slots={slots} onSlotSelect={vi.fn()} selectedSlotId={null} />)
+    const chip = screen.getAllByRole('radio')[0]
+    expect(chip.className).toContain('focus-visible:ring-primary-fg')
+    expect(chip.className).toContain('focus-visible:ring-offset-page')
+  })
+
   it('shows empty state when no slots', () => {
     render(<AvailabilityCalendar slots={[]} />)
 

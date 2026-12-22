@@ -96,23 +96,34 @@ export default async function SellerBookingsPage() {
             ))}
           </ul>
         ) : (
-          <SellerSectionEmpty title="No past bookings yet" />
+          // Only one "Manage listings" CTA: skip it here when Pending is empty too.
+          <SellerSectionEmpty title="No past bookings yet" showAction={pending.length > 0} />
         )}
       </section>
     </div>
   )
 }
 
-function SellerSectionEmpty({ title, description }: { title: string; description?: string }) {
+function SellerSectionEmpty({
+  title,
+  description,
+  showAction = true,
+}: {
+  title: string
+  description?: string
+  showAction?: boolean
+}) {
   return (
     <EmptyState
       icon={Inbox}
       title={title}
       description={description}
       action={
-        <Button asChild variant="secondary" href="/dashboard/listings">
-          Manage listings
-        </Button>
+        showAction ? (
+          <Button asChild variant="secondary" href="/dashboard/listings">
+            Manage listings
+          </Button>
+        ) : undefined
       }
     />
   )

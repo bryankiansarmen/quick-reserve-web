@@ -24,6 +24,13 @@ describe('Button', () => {
     expect(btn.className).toContain('px-3')
   })
 
+  it('uses the primary-fg focus ring with a surface-coloured offset', () => {
+    render(<Button variant="ghost">Ghost</Button>)
+    const btn = screen.getByRole('button', { name: 'Ghost' })
+    expect(btn.className).toContain('focus-visible:ring-primary-fg')
+    expect(btn.className).toContain('focus-visible:ring-offset-surface')
+  })
+
   it('forwards native props and keeps loading wiring', () => {
     const onClick = vi.fn()
     render(

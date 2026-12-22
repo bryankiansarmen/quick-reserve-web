@@ -119,8 +119,11 @@ export function ListingsGrid({
                   key={pageNum}
                   variant={pageNum === page ? 'primary' : 'secondary'}
                   size="sm"
-                  onClick={() => onPageChange(pageNum)}
-                  disabled={pageNum === page}
+                  // Current page stays focusable (not disabled) at full opacity;
+                  // aria-current conveys state and clicking it is a no-op.
+                  onClick={() => {
+                    if (pageNum !== page) onPageChange(pageNum)
+                  }}
                   aria-label={`Page ${pageNum}`}
                   aria-current={pageNum === page ? 'page' : undefined}
                 >

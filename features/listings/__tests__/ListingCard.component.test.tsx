@@ -50,6 +50,20 @@ describe('ListingCard', () => {
     ).toBeInTheDocument()
   })
 
+  it('uses the singular "review" for a single review', () => {
+    render(
+      <ListingCard
+        listing={{ ...mockListing, avg_rating: 5, review_count: 1, booking_mode: 'request' }}
+      />,
+    )
+
+    expect(
+      screen.getByRole('link', {
+        name: 'View details for Modern Photography Studio, $85/hour, rated 5.0 out of 5 from 1 review',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('request listing with no reviews ends in new listing and has no Instant Book', () => {
     render(
       <ListingCard

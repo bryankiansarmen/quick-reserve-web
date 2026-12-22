@@ -59,6 +59,8 @@ export default async function SellerListingsPage() {
     .eq('seller_id', user.id)
     .order('created_at', { ascending: false })
 
+  const isEmpty = !error && (!listings || listings.length === 0)
+
   return (
     <div className="space-y-6">
       <header className="flex items-center justify-between">
@@ -72,24 +74,27 @@ export default async function SellerListingsPage() {
               : 'No listings yet'}
           </p>
         </div>
-        <Link
-          id="create-listing-btn"
-          href="/dashboard/listings/new"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2 transition-colors"
-        >
-          <svg
-            className="h-4 w-4"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={2}
-            stroke="currentColor"
-            aria-hidden="true"
+        {/* When empty, the EmptyState "Create your first listing" is the single CTA. */}
+        {!isEmpty && (
+          <Link
+            id="create-listing-btn"
+            href="/dashboard/listings/new"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2 transition-colors"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          New listing
-        </Link>
+            <svg
+              className="h-4 w-4"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={2}
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New listing
+          </Link>
+        )}
       </header>
 
       {error && (
@@ -101,7 +106,7 @@ export default async function SellerListingsPage() {
         </div>
       )}
 
-      {!error && (!listings || listings.length === 0) ? (
+      {isEmpty ? (
         <EmptyState
           icon={Building2}
           title="No listings yet"

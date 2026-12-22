@@ -91,6 +91,26 @@ describe('SearchPageClient', () => {
     expect(lastUrl()).toContain('page=2')
   })
 
+  it('scrolls smoothly on page change by default', async () => {
+    fetchMock.mockImplementation(() => okResponse(fixture))
+    renderClient()
+    fireEvent.click(screen.getByLabelText('Page 2'))
+    await advance(0)
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+  })
+
+  it('scrolls without animation on page change under reduced motion', async () => {
+    fetchMock.mockImplementation(() => okResponse(fixture))
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: query.includes('reduce'), media: query })),
+    )
+    renderClient()
+    fireEvent.click(screen.getByLabelText('Page 2'))
+    await advance(0)
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
+  })
+
   it('retry uses current filters', async () => {
     fetchMock.mockImplementation(() => Promise.reject(new Error('boom')))
     vi.spyOn(console, 'error').mockImplementation(() => {})
