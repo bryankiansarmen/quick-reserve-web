@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { useState } from 'react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { AvailabilityCalendar } from '../components/AvailabilityCalendar'
 import type { AvailabilitySlot } from '../types'
 
@@ -187,5 +189,114 @@ describe('AvailabilityCalendar Component', () => {
 
     expect(h2).toHaveTextContent('Availability')
     expect(h3).toBeInTheDocument()
+  })
+
+  describe('selectable mode', () => {
+    function slot(id: string, start: string, end: string, isBooked = false): AvailabilitySlot {
+      return {
+        id,
+        listing_id: 'listing-1',
+        start_time: start,
+        end_time: end,
+        is_booked: isBooked,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }
+    }
+
+    function Harness({
+      slots,
+      onSlotSelect,
+    }: {
+      slots: AvailabilitySlot[]
+      onSlotSelect: (id: string) => void
+    }) {
+      const [selected, setSelected] = useState<string | null>(null)
+      return (
+        <AvailabilityCalendar
+          slots={slots}
+          selectedSlotId={selected}
+          onSlotSelect={id => {
+            setSelected(id)
+            onSlotSelect(id)
+          }}
+        />
+      )
+    }
+
+    it('slots are a radio group operable by arrow keys', async () => {
+      const user = userEvent.setup()
+      const onSlotSelect = vi.fn()
+      const slots = [
+        slot('a', '2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z'),
+        slot('b', '2026-07-28T10:30:00Z', '2026-07-28T11:30:00Z', true),
+        slot('c', '2026-07-28T14:00:00Z', '2026-07-28T15:00:00Z'),
+      ]
+      render(<Harness slots={slots} onSlotSelect={onSlotSelect} />)
+
+      const group = screen.getByRole('radiogroup')
+      const dateHeading = screen.getByRole('heading', { level: 3 })
+      expect(group).toHaveAccessibleName(dateHeading.textContent ?? '')
+
+      const radios = within(group).getAllByRole('radio')
+      expect(radios).toHaveLength(3)
+
+      // Roving tabindex: only the first free chip is in the tab order
+      expect(radios[0]).toHaveAttribute('tabindex', '0')
+      expect(radios[1]).toHaveAttribute('tabindex', '-1')
+      expect(radios[2]).toHaveAttribute('tabindex', '-1')
+
+      radios[0].focus()
+      await user.keyboard('{ArrowRight}')
+      // Skips the booked chip
+      expect(radios[2]).toHaveFocus()
+      expect(radios[2]).toHaveAttribute('aria-checked', 'false')
+
+      await user.keyboard(' ')
+      expect(radios[2]).toHaveAttribute('aria-checked', 'true')
+      expect(onSlotSelect).toHaveBeenLastCalledWith('c')
+
+      await user.keyboard('{ArrowLeft}')
+      expect(radios[0]).toHaveFocus()
+      await user.keyboard('{Enter}')
+      expect(radios[0]).toHaveAttribute('aria-checked', 'true')
+      expect(radios[2]).toHaveAttribute('aria-checked', 'false')
+      expect(onSlotSelect).toHaveBeenLastCalledWith('a')
+    })
+
+    it('booked chip is aria-disabled and not selectable', async () => {
+      const user = userEvent.setup()
+      const onSlotSelect = vi.fn()
+      const slots = [
+        slot('a', '2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z'),
+        slot('b', '2026-07-28T10:30:00Z', '2026-07-28T11:30:00Z', true),
+      ]
+      render(<Harness slots={slots} onSlotSelect={onSlotSelect} />)
+
+      const booked = screen.getAllByRole('radio')[1]
+      expect(booked).toHaveAttribute('aria-disabled', 'true')
+      expect(booked).toHaveTextContent('Booked')
+
+      await user.click(booked)
+      expect(onSlotSelect).not.toHaveBeenCalled()
+      expect(booked).toHaveAttribute('aria-checked', 'false')
+    })
+
+    it('shows only 5 dates until Show more dates is clicked', async () => {
+      const user = userEvent.setup()
+      const slots = Array.from({ length: 7 }, (_, i) => {
+        const day = String(10 + i).padStart(2, '0')
+        return slot(`s${i}`, `2026-08-${day}T12:00:00Z`, `2026-08-${day}T13:00:00Z`)
+      })
+      render(<Harness slots={slots} onSlotSelect={vi.fn()} />)
+
+      expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(5)
+      await user.click(screen.getByRole('button', { name: 'Show more dates (2)' }))
+      const headings = screen.getAllByRole('heading', { level: 3 })
+      expect(headings).toHaveLength(7)
+      // Focus moves to the first newly revealed date instead of dropping to <body>
+      expect(headings[5]).toHaveFocus()
+      expect(screen.queryByRole('button', { name: /Show more dates/ })).not.toBeInTheDocument()
+    })
   })
 })

@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { CircleAlert, Clock, Zap } from 'lucide-react'
 import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { Button } from '@/components/ui/Button'
+import { formatPrice } from '@/lib/utils/currency'
 import type { AvailabilitySlot } from '../types'
 
 interface BookingSectionProps {
@@ -11,6 +13,11 @@ interface BookingSectionProps {
   bookingMode: 'instant' | 'request'
   slots: AvailabilitySlot[]
   isAuthenticated: boolean
+  priceCents: number
+  /** Server-rendered content (gallery, description) placed above the picker in the left columns. */
+  main?: ReactNode
+  /** Server-rendered content (SellerInfoCard) placed under the booking panel in the right column. */
+  aside?: ReactNode
 }
 
 type BookingState = {
@@ -18,24 +25,30 @@ type BookingState = {
   error: string | null
 }
 
+const EMPTY_COPY = 'No available time slots for this listing right now.'
+
 /**
- * BookingSection: Slot selection + booking creation for the listing detail page.
+ * BookingSection: the listing detail page's `lg:grid-cols-3` body.
  *
- * Features:
- * - Interactive slot selection (available slots only)
- * - "Book Now" / "Request to Book" CTA that creates a booking via `POST /api/bookings`
- * - Handles unauthenticated users (redirect to login), slot-unavailable (409),
- *   and generic errors inline
- * - On success, navigates to the checkout page
+ * The slot picker and the booking panel share selection state, so this one
+ * client component owns the whole grid:
+ * - Left (2 cols): `main` (gallery + description), then the Availability picker
+ * - Right (1 col, sticky at lg): booking panel (price, mode badge, selection
+ *   summary, CTA, inline error, terms), then `aside` (SellerInfoCard)
+ * - Below lg: a fixed bottom bar with price, a short summary and the CTA
  *
- * Used in:
- * - Listing detail page
+ * Booking: "Book Now" / "Request to Book" creates a booking via `POST /api/bookings`.
+ * Handles unauthenticated users (redirect to login), slot-unavailable (409) and
+ * generic errors inline. On success, navigates to the checkout page.
  */
 export function BookingSection({
   listingId,
   bookingMode,
   slots,
   isAuthenticated,
+  priceCents,
+  main,
+  aside,
 }: BookingSectionProps) {
   const router = useRouter()
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
@@ -43,7 +56,9 @@ export function BookingSection({
 
   const selectedSlot = slots.find(slot => slot.id === selectedSlotId) ?? null
   const hasAvailableSlots = slots.some(slot => !slot.is_booked)
-  const ctaLabel = bookingMode === 'instant' ? 'Book Now' : 'Request to Book'
+  const isInstant = bookingMode === 'instant'
+  const ctaLabel = isInstant ? 'Book Now' : 'Request to Book'
+  const price = formatPrice(priceCents)
 
   async function handleBook() {
     if (!selectedSlotId) {
@@ -103,61 +118,136 @@ export function BookingSection({
     }
   }
 
+  const cta = (
+    <Button
+      type="button"
+      onClick={handleBook}
+      disabled={!selectedSlotId}
+      loading={state.status === 'submitting'}
+      loadingLabel={isInstant ? 'Booking…' : 'Sending request…'}
+      size="lg"
+      fullWidth
+    >
+      {ctaLabel}
+    </Button>
+  )
+
   return (
-    <div className="space-y-6">
-      {/* Selection summary + CTA */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">
-              {ctaLabel}
-            </h2>
-            <p
-              className="mt-1 text-sm text-slate-600 dark:text-slate-400"
-              aria-live="polite"
-            >
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+      {/* Left: server-rendered content, then the picker */}
+      <div className="space-y-8 lg:col-span-2">
+        {main}
+        <section className={main ? 'border-t border-default pt-8' : undefined}>
+          <AvailabilityCalendar
+            slots={slots}
+            selectedSlotId={selectedSlotId}
+            onSlotSelect={id => {
+              setSelectedSlotId(id)
+              setState(prev => (prev.error ? { status: 'idle', error: null } : prev))
+            }}
+          />
+        </section>
+      </div>
+
+      {/* Right: booking panel (sticky at lg) with the host card under it.
+          The wrapper is what sticks, so the host card never scrolls beneath the panel. */}
+      <div className="lg:col-span-1">
+        <div className="space-y-6 lg:sticky lg:top-20">
+          <section
+            data-testid="booking-panel"
+            aria-label="Booking"
+            className="space-y-5 rounded-2xl border border-default bg-surface p-6 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-fg">
+                <span className="text-3xl font-bold">{price}</span>
+                <span className="ml-1 text-base text-fg-muted">/hour</span>
+              </p>
+              <BookingModeBadge isInstant={isInstant} />
+            </div>
+
+            <p className="text-sm text-fg-muted" aria-live="polite">
               {selectedSlot ? (
-                <span className="font-medium text-slate-900 dark:text-slate-50">
+                <span className="font-medium text-fg">
                   Selected: {formatSlotSummary(selectedSlot)}
                 </span>
               ) : hasAvailableSlots ? (
-                'Select an available time slot above to continue.'
+                'Select a time slot to continue.'
               ) : (
-                'No available time slots for this listing right now.'
+                EMPTY_COPY
               )}
             </p>
-          </div>
 
-          <Button
-            type="button"
-            onClick={handleBook}
-            disabled={!selectedSlotId}
-            loading={state.status === 'submitting'}
-            size="lg"
-          >
-            {ctaLabel}
-          </Button>
+            {cta}
+
+            {state.error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-fg dark:bg-danger/20"
+              >
+                <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger" aria-hidden="true" />
+                <span>{state.error}</span>
+              </div>
+            )}
+
+            <div className="space-y-1 border-t border-default pt-4 text-sm text-fg-muted">
+              <p>
+                {isInstant
+                  ? "You'll be charged after confirming on the next page."
+                  : "You won't be charged until the host accepts."}
+              </p>
+              <p>You can cancel any time before your booking starts.</p>
+            </div>
+          </section>
+
+          {aside}
         </div>
-
-        {state.error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg bg-danger/10 dark:bg-danger/20 border border-danger/30 px-4 py-3 text-sm text-danger"
-          >
-            {state.error}
-          </div>
-        )}
       </div>
 
-      <AvailabilityCalendar
-        slots={slots}
-        selectedSlotId={selectedSlotId}
-        onSlotSelect={id => {
-          setSelectedSlotId(id)
-          setState(prev => (prev.error ? { status: 'idle', error: null } : prev))
-        }}
-      />
+      {/* Mobile: fixed bottom bar. No live region here; the panel's summary is the only one. */}
+      <div
+        data-testid="mobile-booking-bar"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgb(15_23_42/0.08)] lg:hidden"
+      >
+        <div className="mx-auto flex max-w-7xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-fg">
+              <span className="text-lg font-bold">{price}</span>
+              <span className="ml-1 text-sm text-fg-muted">/hour</span>
+            </p>
+            {state.error ? (
+              <p className="flex items-start gap-1 text-sm text-fg">
+                <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger" aria-hidden="true" />
+                <span className="line-clamp-2">{state.error}</span>
+              </p>
+            ) : (
+              <p className="line-clamp-2 text-sm text-fg-muted">
+                {selectedSlot
+                  ? formatSlotSummary(selectedSlot)
+                  : hasAvailableSlots
+                    ? 'Select a time'
+                    : EMPTY_COPY}
+              </p>
+            )}
+          </div>
+          <div className="flex-shrink-0">{cta}</div>
+        </div>
+      </div>
     </div>
+  )
+}
+
+function BookingModeBadge({ isInstant }: { isInstant: boolean }) {
+  const Icon = isInstant ? Zap : Clock
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-fg ${
+        isInstant ? 'bg-success/10 dark:bg-success/20' : 'bg-warning/10 dark:bg-warning/20'
+      }`}
+    >
+      <Icon className={`h-3.5 w-3.5 ${isInstant ? 'text-success' : 'text-warning'}`} aria-hidden="true" />
+      {isInstant ? 'Instant Book' : 'Request to Book'}
+    </span>
   )
 }
 
