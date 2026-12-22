@@ -1,16 +1,59 @@
 @import "tailwindcss";
 
+/* Dark variant driven by data-theme on <html> ("light" | "dark" | "system"). */
+@custom-variant dark {
+  &:where([data-theme=dark], [data-theme=dark] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme=system], [data-theme=system] *) {
+      @slot;
+    }
+  }
+}
+
+/* Semantic tokens, light values (DESIGN_SYSTEM §4) */
 :root {
-  --background: #ffffff;
-  --foreground: #0F172A;
+  --page: #F1F5F9;
+  --surface: #FFFFFF;
+  --surface-muted: #F8FAFC;
+  --fg: #0F172A;
+  --fg-muted: #64748B;
+  --border-default: #E5E7EB;
+}
+
+/* Dark values */
+[data-theme=dark] {
+  --page: #0F172A;
+  --surface: #1F2937;
+  --surface-muted: #334155;
+  --fg: #F8FAFC;
+  --fg-muted: #94A3B8; /* lifted for 4.5:1 on #1F2937 */
+  --border-default: #374151;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme=system] {
+    --page: #0F172A;
+    --surface: #1F2937;
+    --surface-muted: #334155;
+    --fg: #F8FAFC;
+    --fg-muted: #94A3B8;
+    --border-default: #374151;
+  }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-border-default: var(--border-default);
+
   --font-sans: var(--font-inter), -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);
-  
+
   /* Design system tokens (02_DESIGN_SYSTEM.md §3) */
   --color-primary: #2563EB;
   --color-primary-dark: #1D4ED8;
@@ -19,15 +62,18 @@
   --color-danger: #DC2626;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #F1F5F9;
-  }
+body {
+  @apply bg-page text-fg;
+  font-family: var(--font-sans);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
