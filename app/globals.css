@@ -18,7 +18,7 @@
   --surface: #FFFFFF;
   --surface-muted: #F8FAFC;
   --fg: #0F172A;
-  --fg-muted: #64748B;
+  --fg-muted: #475569;
   --border-default: #E5E7EB;
 }
 
@@ -28,7 +28,7 @@
   --surface: #1F2937;
   --surface-muted: #334155;
   --fg: #F8FAFC;
-  --fg-muted: #94A3B8; /* lifted for 4.5:1 on #1F2937 */
+  --fg-muted: #A8B5C7; /* >=4.5:1 on page, surface, surface-muted */
   --border-default: #374151;
 }
 
@@ -38,9 +38,13 @@
     --surface: #1F2937;
     --surface-muted: #334155;
     --fg: #F8FAFC;
-    --fg-muted: #94A3B8;
+    --fg-muted: #A8B5C7;
     --border-default: #374151;
   }
+}
+
+@utility border-default {
+  border-color: var(--border-default);
 }
 
 @theme inline {
