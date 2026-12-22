@@ -175,7 +175,7 @@ export function SearchFilters({
           <option value="price_desc">Price: High to Low</option>
           <option value="rating_desc">Highest Rated</option>
         </Select>
-        </Field>
+      </Field>
       </div>
     </div>
   )
