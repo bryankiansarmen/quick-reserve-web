@@ -31,18 +31,18 @@ export default async function NewListingPage() {
 
   return (
     <div className="space-y-6">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Create listing
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Listings are saved as drafts until you publish them.
-          </p>
-        </header>
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-fg">
+          Create listing
+        </h1>
+        <p className="mt-1 text-sm text-fg-muted">
+          Listings are saved as drafts until you publish them.
+        </p>
+      </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <ListingForm />
-        </section>
+      <section className="rounded-2xl border border-default bg-surface p-8 shadow-sm">
+        <ListingForm />
+      </section>
     </div>
   )
 }

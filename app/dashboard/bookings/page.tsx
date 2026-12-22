@@ -37,58 +37,58 @@ export default async function BuyerBookingsPage() {
 
   return (
     <div className="space-y-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            My Bookings
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {upcoming.length + past.length === 0
-              ? 'No bookings yet'
-              : `${upcoming.length} upcoming · ${past.length} past`}
-          </p>
-        </header>
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          My Bookings
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {upcoming.length + past.length === 0
+            ? 'No bookings yet'
+            : `${upcoming.length} upcoming · ${past.length} past`}
+        </p>
+      </header>
 
-        {/* Upcoming */}
-        <section aria-labelledby="upcoming-heading">
-          <h2
-            id="upcoming-heading"
-            className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
-          >
-            Upcoming
-          </h2>
-          {upcoming.length > 0 ? (
-            <ul className="space-y-3">
-              {upcoming.map((booking) => (
-                <BookingCard key={booking.id} booking={booking} />
-              ))}
-            </ul>
-          ) : (
-            <BookingSectionEmpty
-              title="You have no upcoming bookings"
-              description="Find a space and book your next slot."
-              withAction
-            />
-          )}
-        </section>
+      {/* Upcoming */}
+      <section aria-labelledby="upcoming-heading">
+        <h2
+          id="upcoming-heading"
+          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+        >
+          Upcoming
+        </h2>
+        {upcoming.length > 0 ? (
+          <ul className="space-y-3">
+            {upcoming.map((booking) => (
+              <BookingCard key={booking.id} booking={booking} />
+            ))}
+          </ul>
+        ) : (
+          <BookingSectionEmpty
+            title="You have no upcoming bookings"
+            description="Find a space and book your next slot."
+            withAction
+          />
+        )}
+      </section>
 
-        {/* Past */}
-        <section aria-labelledby="past-heading">
-          <h2
-            id="past-heading"
-            className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
-          >
-            Past
-          </h2>
-          {past.length > 0 ? (
-            <ul className="space-y-3">
-              {past.map((booking) => (
-                <BookingCard key={booking.id} booking={booking} />
-              ))}
-            </ul>
-          ) : (
-            <BookingSectionEmpty title="No past bookings yet" />
-          )}
-        </section>
+      {/* Past */}
+      <section aria-labelledby="past-heading">
+        <h2
+          id="past-heading"
+          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+        >
+          Past
+        </h2>
+        {past.length > 0 ? (
+          <ul className="space-y-3">
+            {past.map((booking) => (
+              <BookingCard key={booking.id} booking={booking} />
+            ))}
+          </ul>
+        ) : (
+          <BookingSectionEmpty title="No past bookings yet" />
+        )}
+      </section>
     </div>
   )
 }

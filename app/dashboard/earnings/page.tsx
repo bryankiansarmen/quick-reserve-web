@@ -49,64 +49,64 @@ export default async function SellerEarningsPage() {
 
   return (
     <div className="space-y-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Earnings
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Track your space rental revenue from confirmed and completed bookings.
-          </p>
-        </header>
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Earnings
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Track your space rental revenue from confirmed and completed bookings.
+        </p>
+      </header>
 
-        {/* Total earnings summary */}
-        <section aria-labelledby="summary-heading">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2
-              id="summary-heading"
-              className="text-sm font-medium text-slate-500 dark:text-slate-400"
-            >
-              Total Revenue
-            </h2>
-            <p
-              className="mt-2 text-4xl font-bold tracking-tight text-slate-900 dark:text-white"
-              data-testid="total-earnings"
-            >
-              {formatPrice(total_cents)}
-            </p>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Total from {bookings.length} confirmed/completed booking
-              {bookings.length === 1 ? '' : 's'} across all your listings.
-            </p>
-          </div>
-        </section>
-
-        {/* Earnings history */}
-        <section aria-labelledby="history-heading">
+      {/* Total earnings summary */}
+      <section aria-labelledby="summary-heading">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2
-            id="history-heading"
-            className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+            id="summary-heading"
+            className="text-sm font-medium text-slate-500 dark:text-slate-400"
           >
-            Earnings History
+            Total Revenue
           </h2>
-          {bookings.length > 0 ? (
-            <ul className="space-y-3">
-              {bookings.map((booking) => (
-                <SellerEarningsCard key={booking.id} booking={booking} />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              icon={Wallet}
-              title="No earnings yet"
-              description="Confirmed and completed bookings will appear here."
-              action={
-                <Button asChild href="/dashboard/listings">
-                  View your listings
-                </Button>
-              }
-            />
-          )}
-        </section>
+          <p
+            className="mt-2 text-4xl font-bold tracking-tight text-slate-900 dark:text-white"
+            data-testid="total-earnings"
+          >
+            {formatPrice(total_cents)}
+          </p>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            Total from {bookings.length} confirmed/completed booking
+            {bookings.length === 1 ? '' : 's'} across all your listings.
+          </p>
+        </div>
+      </section>
+
+      {/* Earnings history */}
+      <section aria-labelledby="history-heading">
+        <h2
+          id="history-heading"
+          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+        >
+          Earnings History
+        </h2>
+        {bookings.length > 0 ? (
+          <ul className="space-y-3">
+            {bookings.map((booking) => (
+              <SellerEarningsCard key={booking.id} booking={booking} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={Wallet}
+            title="No earnings yet"
+            description="Confirmed and completed bookings will appear here."
+            action={
+              <Button asChild href="/dashboard/listings">
+                View your listings
+              </Button>
+            }
+          />
+        )}
+      </section>
     </div>
   )
 }

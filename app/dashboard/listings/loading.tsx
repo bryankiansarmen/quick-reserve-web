@@ -13,7 +13,7 @@ export default function SellerListingsLoading() {
           <li key={i} className="rounded-2xl border border-default bg-surface p-5 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="h-5 w-1/2 rounded bg-surface-muted" />
+                <div className="flex items-center gap-2"><div className="h-5 w-1/2 rounded bg-surface-muted" /><div className="h-5 w-16 rounded-full bg-surface-muted" /></div>
                 <div className="h-4 w-2/3 rounded bg-surface-muted" />
               </div>
               <div className="flex gap-3">

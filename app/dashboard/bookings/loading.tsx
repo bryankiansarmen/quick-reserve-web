@@ -1,58 +1,57 @@
 export default function BuyerBookingsLoading() {
   return (
-    <div className="space-y-8 animate-pulse">
-        {/* Header skeleton */}
-        <header>
-          <div className="mb-1 h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-9 w-48 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="mt-2 h-4 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
-        </header>
+    <div className="space-y-8 animate-pulse motion-reduce:animate-none" aria-busy="true">
+      {/* Header skeleton */}
+      <header>
+        <div className="h-9 w-48 bg-surface-muted rounded" />
+        <div className="mt-2 h-4 w-40 bg-surface-muted rounded" />
+      </header>
 
-        {/* Upcoming section skeleton */}
-        <section>
-          <div className="mb-4 h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="space-y-3">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div
-                key={`upcoming-${i}`}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="h-24 w-24 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700 sm:h-28 sm:w-28" />
-                  <div className="flex-1 space-y-3">
-                    <div className="h-5 w-2/3 bg-slate-200 dark:bg-slate-700 rounded" />
-                    <div className="h-4 w-1/3 bg-slate-200 dark:bg-slate-700 rounded" />
-                    <div className="h-4 w-1/2 bg-slate-200 dark:bg-slate-700 rounded" />
-                    <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-                  </div>
+      {/* Upcoming section skeleton */}
+      <section>
+        <div className="mb-4 h-6 w-24 bg-surface-muted rounded" />
+        <div className="space-y-3">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div
+              key={`upcoming-${i}`}
+              className="rounded-2xl border border-default bg-surface p-5 shadow-sm"
+            >
+              <div className="flex items-start gap-4">
+                <div className="h-24 w-24 shrink-0 rounded-lg bg-surface-muted sm:h-28 sm:w-28" />
+                <div className="flex-1 space-y-3">
+                  <div className="h-5 w-2/3 bg-surface-muted rounded" />
+                  <div className="h-4 w-1/3 bg-surface-muted rounded" />
+                  <div className="h-4 w-1/2 bg-surface-muted rounded" />
+                  <div className="h-6 w-24 bg-surface-muted rounded" />
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+            </div>
+          ))}
+        </div>
+      </section>
 
-        {/* Past section skeleton */}
-        <section>
-          <div className="mb-4 h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="space-y-3">
-            {Array.from({ length: 1 }).map((_, i) => (
-              <div
-                key={`past-${i}`}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="h-24 w-24 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700 sm:h-28 sm:w-28" />
-                  <div className="flex-1 space-y-3">
-                    <div className="h-5 w-2/3 bg-slate-200 dark:bg-slate-700 rounded" />
-                    <div className="h-4 w-1/3 bg-slate-200 dark:bg-slate-700 rounded" />
-                    <div className="h-4 w-1/2 bg-slate-200 dark:bg-slate-700 rounded" />
-                    <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-                  </div>
+      {/* Past section skeleton */}
+      <section>
+        <div className="mb-4 h-6 w-24 bg-surface-muted rounded" />
+        <div className="space-y-3">
+          {Array.from({ length: 1 }).map((_, i) => (
+            <div
+              key={`past-${i}`}
+              className="rounded-2xl border border-default bg-surface p-5 shadow-sm"
+            >
+              <div className="flex items-start gap-4">
+                <div className="h-24 w-24 shrink-0 rounded-lg bg-surface-muted sm:h-28 sm:w-28" />
+                <div className="flex-1 space-y-3">
+                  <div className="h-5 w-2/3 bg-surface-muted rounded" />
+                  <div className="h-4 w-1/3 bg-surface-muted rounded" />
+                  <div className="h-4 w-1/2 bg-surface-muted rounded" />
+                  <div className="h-6 w-24 bg-surface-muted rounded" />
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

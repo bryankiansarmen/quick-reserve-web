@@ -48,57 +48,57 @@ export default async function SellerBookingsPage() {
 
   return (
     <div className="space-y-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Incoming Bookings
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {pending.length + other.length === 0
-              ? 'No bookings yet'
-              : `${pending.length} pending · ${other.length} past`}
-          </p>
-        </header>
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Incoming Bookings
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {pending.length + other.length === 0
+            ? 'No bookings yet'
+            : `${pending.length} pending · ${other.length} past`}
+        </p>
+      </header>
 
-        {/* Pending — needs action */}
-        <section aria-labelledby="pending-heading">
-          <h2
-            id="pending-heading"
-            className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
-          >
-            Pending
-          </h2>
-          {pending.length > 0 ? (
-            <ul className="space-y-3">
-              {pending.map((booking) => (
-                <SellerBookingCard key={booking.id} booking={booking} />
-              ))}
-            </ul>
-          ) : (
-            <SellerSectionEmpty
-              title="No bookings waiting for a decision"
-              description="New booking requests will appear here."
-            />
-          )}
-        </section>
+      {/* Pending — needs action */}
+      <section aria-labelledby="pending-heading">
+        <h2
+          id="pending-heading"
+          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+        >
+          Pending
+        </h2>
+        {pending.length > 0 ? (
+          <ul className="space-y-3">
+            {pending.map((booking) => (
+              <SellerBookingCard key={booking.id} booking={booking} />
+            ))}
+          </ul>
+        ) : (
+          <SellerSectionEmpty
+            title="No bookings waiting for a decision"
+            description="New booking requests will appear here."
+          />
+        )}
+      </section>
 
-        {/* History — every other status */}
-        <section aria-labelledby="history-heading">
-          <h2
-            id="history-heading"
-            className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
-          >
-            History
-          </h2>
-          {other.length > 0 ? (
-            <ul className="space-y-3">
-              {other.map((booking) => (
-                <SellerBookingCard key={booking.id} booking={booking} />
-              ))}
-            </ul>
-          ) : (
-            <SellerSectionEmpty title="No past bookings yet" />
-          )}
-        </section>
+      {/* History — every other status */}
+      <section aria-labelledby="history-heading">
+        <h2
+          id="history-heading"
+          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+        >
+          History
+        </h2>
+        {other.length > 0 ? (
+          <ul className="space-y-3">
+            {other.map((booking) => (
+              <SellerBookingCard key={booking.id} booking={booking} />
+            ))}
+          </ul>
+        ) : (
+          <SellerSectionEmpty title="No past bookings yet" />
+        )}
+      </section>
     </div>
   )
 }

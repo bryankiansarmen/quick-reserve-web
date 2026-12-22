@@ -33,11 +33,12 @@ export default async function DashboardPage() {
   const isSeller = profile?.roles?.includes('seller') ?? false
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'there'
 
-  const { upcoming } = await getBuyerBookings(supabase)
+  const [{ upcoming }, sellerBookings] = await Promise.all([
+    getBuyerBookings(supabase),
+    isSeller ? getSellerBookings(supabase) : Promise.resolve(null),
+  ])
   const nextBooking = upcoming[0]
-  const pendingCount = isSeller
-    ? (await getSellerBookings(supabase)).pending.filter(b => b.status === 'pending').length
-    : 0
+  const pendingCount = sellerBookings?.pending.length ?? 0
 
   return (
     <div className="space-y-6">
@@ -73,7 +74,7 @@ export default async function DashboardPage() {
               <StatusBadge status={nextBooking.status} />
             </div>
             <div className="mt-4">
-              <Button asChild variant="secondary" id="my-bookings-link" href="/dashboard/bookings">
+              <Button asChild variant="secondary" href="/dashboard/bookings">
                 View my bookings
               </Button>
             </div>
