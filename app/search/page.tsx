@@ -82,14 +82,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-page">
       {/* Page Header */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <header className="bg-surface border-b border-default">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Search Venues
+          <h1 className="text-3xl font-bold tracking-tight text-fg">
+            Browse spaces
           </h1>
-          <p className="mt-2 text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-fg-muted">
             Find the perfect space for your next project
           </p>
         </div>
@@ -121,8 +121,8 @@ function SearchPageSkeleton() {
       </aside>
 
       {/* Results grid skeleton */}
-      <main className="lg:col-span-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <section aria-label="Search results" className="lg:col-span-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
@@ -137,7 +137,7 @@ function SearchPageSkeleton() {
             </div>
           ))}
         </div>
-      </main>
+      </section>
     </div>
   )
 }

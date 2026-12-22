@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { SearchFilters } from './SearchFilters'
+import { Button } from '@/components/ui/Button'
 import { ListingsGrid } from './ListingsGrid'
 import type { PaginatedListingsResponse, ListingSearchParams } from '@/features/listings/types'
 
@@ -19,9 +20,12 @@ export function SearchPageClient({
   const [results, setResults] = useState(initialData)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [filtersKey, setFiltersKey] = useState(0)
+  const currentFilters = useRef<ListingSearchParams>(initialFilters)
 
   const fetchResults = useCallback(
     async (filters: ListingSearchParams) => {
+      currentFilters.current = filters
       setIsLoading(true)
       setError(null)
 
@@ -62,39 +66,42 @@ export function SearchPageClient({
 
   const handlePageChange = useCallback(
     (newPage: number) => {
-      const filters = {
-        ...initialFilters,
-        page: newPage,
-      }
-      fetchResults(filters)
+      fetchResults({ ...currentFilters.current, page: newPage })
 
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [initialFilters, fetchResults]
+    [fetchResults]
   )
+
+  const handleReset = useCallback(() => {
+    setFiltersKey((k) => k + 1)
+    fetchResults({ sort: 'newest', page: 1 })
+  }, [fetchResults])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
       <aside className="lg:col-span-1">
-        <div className="sticky top-4">
+        <div className="sticky top-20">
           <SearchFilters
-            initialFilters={initialFilters}
+            key={filtersKey}
+            initialFilters={filtersKey ? { sort: 'newest', page: 1 } : initialFilters}
             onFilterChange={handleFilterChange}
-            isLoading={isLoading}
           />
         </div>
       </aside>
 
-      <main className="lg:col-span-3">
+      <section aria-label="Search results" className="lg:col-span-3">
         {error && (
           <div className="mb-6 p-4 bg-danger/10 border border-danger rounded-lg">
             <p className="text-danger font-medium">{error}</p>
-            <button
-              onClick={() => fetchResults(initialFilters)}
-              className="mt-2 text-sm text-danger hover:underline"
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2"
+              onClick={() => fetchResults({ ...currentFilters.current })}
             >
               Try again
-            </button>
+            </Button>
           </div>
         )}
 
@@ -102,8 +109,9 @@ export function SearchPageClient({
           results={results}
           isLoading={isLoading}
           onPageChange={handlePageChange}
+          onReset={handleReset}
         />
-      </main>
+      </section>
     </div>
   )
 }

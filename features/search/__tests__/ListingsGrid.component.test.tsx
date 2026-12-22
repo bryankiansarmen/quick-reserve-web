@@ -33,7 +33,7 @@ describe('ListingsGrid', () => {
 
   it('renders all listings', () => {
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByText('Studio 1')).toBeInTheDocument()
@@ -42,7 +42,7 @@ describe('ListingsGrid', () => {
 
   it('shows result count', () => {
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByText(/Showing 1–20 of 45 listings/)).toBeInTheDocument()
@@ -55,20 +55,20 @@ describe('ListingsGrid', () => {
     }
 
     render(
-      <ListingsGrid results={emptyResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={emptyResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(
       screen.getByText('No listings match your filters')
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/Try adjusting your search criteria/)
+      screen.getByText(/Try a different date/)
     ).toBeInTheDocument()
   })
 
   it('renders pagination controls when total > pageSize', () => {
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByLabelText('Previous page')).toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('ListingsGrid', () => {
     }
 
     render(
-      <ListingsGrid results={multiPageResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={multiPageResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByLabelText('Page 1')).toBeInTheDocument()
@@ -94,7 +94,7 @@ describe('ListingsGrid', () => {
     const user = userEvent.setup()
 
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     const nextButton = screen.getByLabelText('Next page')
@@ -105,7 +105,7 @@ describe('ListingsGrid', () => {
 
   it('disables previous button on first page', () => {
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByLabelText('Previous page')).toBeDisabled()
@@ -118,7 +118,7 @@ describe('ListingsGrid', () => {
     }
 
     render(
-      <ListingsGrid results={lastPageResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={lastPageResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByLabelText('Next page')).toBeDisabled()
@@ -130,6 +130,7 @@ describe('ListingsGrid', () => {
         results={mockResults}
         isLoading={true}
         onPageChange={mockOnPageChange}
+        onReset={vi.fn()}
       />
     )
 
@@ -143,6 +144,7 @@ describe('ListingsGrid', () => {
         results={mockResults}
         isLoading={true}
         onPageChange={mockOnPageChange}
+        onReset={vi.fn()}
       />
     )
 
@@ -158,7 +160,7 @@ describe('ListingsGrid', () => {
     }
 
     render(
-      <ListingsGrid results={page2Results} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={page2Results} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByText(/Showing 21–40 of 45 listings/)).toBeInTheDocument()
@@ -166,7 +168,7 @@ describe('ListingsGrid', () => {
 
   it('marks current page as disabled', () => {
     render(
-      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={mockResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     const currentPageButton = screen.getByLabelText('Page 1') as HTMLButtonElement
@@ -181,7 +183,7 @@ describe('ListingsGrid', () => {
     }
 
     render(
-      <ListingsGrid results={singlePageResults} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={singlePageResults} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(
@@ -200,6 +202,7 @@ describe('ListingsGrid', () => {
         results={emptyResults}
         isLoading={true}
         onPageChange={mockOnPageChange}
+        onReset={vi.fn()}
       />
     )
 
@@ -208,6 +211,7 @@ describe('ListingsGrid', () => {
         results={emptyResults}
         isLoading={true}
         onPageChange={mockOnPageChange}
+        onReset={vi.fn()}
       />
     )
     const skeletons = container.querySelectorAll('[data-testid="skeleton-card"]')
@@ -221,7 +225,7 @@ describe('ListingsGrid', () => {
     }
 
     render(
-      <ListingsGrid results={lastPagePartial} onPageChange={mockOnPageChange} />
+      <ListingsGrid results={lastPagePartial} onPageChange={mockOnPageChange} onReset={vi.fn()} />
     )
 
     expect(screen.getByText(/Showing 41–41 of 41 listings/)).toBeInTheDocument()
