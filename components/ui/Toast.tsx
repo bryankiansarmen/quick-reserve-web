@@ -97,7 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <Icon
                 aria-hidden="true"
                 className={`mt-0.5 h-5 w-5 shrink-0 ${
-                  t.variant === 'success' ? 'text-success' : 'text-primary'
+                  t.variant === 'success' ? 'text-success' : 'text-primary-fg'
                 }`}
               />
               <p className="flex-1">{t.message}</p>
@@ -105,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(t.id)}
                 aria-label="Dismiss notification"
-                className="rounded p-0.5 text-fg-muted hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded p-0.5 text-fg-muted hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fg"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>

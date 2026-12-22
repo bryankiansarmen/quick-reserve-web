@@ -124,7 +124,7 @@ export function LoginForm() {
         <Link
           href="/signup"
           id="signup-link"
-          className="font-semibold text-primary hover:text-primary-dark dark:text-primary"
+          className="font-semibold text-primary-fg hover:text-primary-dark dark:text-primary-fg"
         >
           Sign up
         </Link>

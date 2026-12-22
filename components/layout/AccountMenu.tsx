@@ -31,7 +31,7 @@ export function getInitials(name: string, email: string): string {
 }
 
 const itemClass =
-  'block rounded-md px-3 py-2 text-sm text-fg hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary'
+  'block rounded-md px-3 py-2 text-sm text-fg hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary-fg'
 
 export function AccountMenu({ name, email, avatarUrl, isSeller, initialTheme }: AccountMenuProps) {
   const [open, setOpen] = useState(false)
@@ -76,7 +76,7 @@ export function AccountMenu({ name, email, avatarUrl, isSeller, initialTheme }: 
         aria-expanded={open}
         aria-label="Account menu"
         onClick={() => setOpen(o => !o)}
-        className="inline-flex items-center gap-1.5 rounded-full p-1 transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="inline-flex items-center gap-1.5 rounded-full p-1 transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
       >
         <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-bold text-white">
           {avatarUrl && isAllowedImageSrc(avatarUrl) ? (

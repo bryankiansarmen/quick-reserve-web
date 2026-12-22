@@ -12,7 +12,7 @@ export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(href + '/')
 }
 
-/** Primary nav links; the current page gets aria-current="page" and text-primary. */
+/** Primary nav links; the current page gets aria-current="page" and text-primary-fg. */
 export function NavLinks({
   links,
   className = '',
@@ -32,8 +32,8 @@ export function NavLinks({
             <Link
               href={link.href}
               aria-current={active ? 'page' : undefined}
-              className={`text-sm font-medium transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                active ? 'text-primary' : 'text-fg-muted'
+              className={`text-sm font-medium transition-colors duration-150 ease-out hover:text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg ${
+                active ? 'text-primary-fg' : 'text-fg-muted'
               } ${linkClassName}`}
             >
               {link.label}

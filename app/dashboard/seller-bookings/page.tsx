@@ -49,10 +49,10 @@ export default async function SellerBookingsPage() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-3xl font-bold tracking-tight text-fg">
           Incoming Bookings
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm text-fg-muted">
           {pending.length + other.length === 0
             ? 'No bookings yet'
             : `${pending.length} pending · ${other.length} past`}
@@ -63,7 +63,7 @@ export default async function SellerBookingsPage() {
       <section aria-labelledby="pending-heading">
         <h2
           id="pending-heading"
-          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+          className="mb-4 text-xl font-semibold text-fg"
         >
           Pending
         </h2>
@@ -85,7 +85,7 @@ export default async function SellerBookingsPage() {
       <section aria-labelledby="history-heading">
         <h2
           id="history-heading"
-          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+          className="mb-4 text-xl font-semibold text-fg"
         >
           History
         </h2>

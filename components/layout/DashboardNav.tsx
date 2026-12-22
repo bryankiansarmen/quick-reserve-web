@@ -50,9 +50,9 @@ export function DashboardNav({ isSeller }: { isSeller: boolean }) {
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg ${
                     active
-                      ? 'bg-primary/10 text-primary'
+                      ? 'bg-primary/10 text-primary-fg'
                       : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
                   }`}
                 >
@@ -78,8 +78,8 @@ export function DashboardNav({ isSeller }: { isSeller: boolean }) {
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
-                    active ? 'text-primary' : 'text-fg-muted hover:text-fg'
+                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-fg ${
+                    active ? 'text-primary-fg' : 'text-fg-muted hover:text-fg'
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />

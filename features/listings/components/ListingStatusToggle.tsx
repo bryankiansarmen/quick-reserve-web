@@ -58,7 +58,7 @@ export default function ListingStatusToggle({
           <button
             onClick={() => handleStatusChange('published')}
             disabled={isPending}
-            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 transition-colors"
+            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-fg disabled:opacity-50 transition-colors"
             aria-busy={isPending}
           >
             {isPending ? 'Publishing...' : 'Publish'}

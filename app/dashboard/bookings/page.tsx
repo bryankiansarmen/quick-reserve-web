@@ -38,10 +38,10 @@ export default async function BuyerBookingsPage() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-3xl font-bold tracking-tight text-fg">
           My Bookings
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm text-fg-muted">
           {upcoming.length + past.length === 0
             ? 'No bookings yet'
             : `${upcoming.length} upcoming · ${past.length} past`}
@@ -52,7 +52,7 @@ export default async function BuyerBookingsPage() {
       <section aria-labelledby="upcoming-heading">
         <h2
           id="upcoming-heading"
-          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+          className="mb-4 text-xl font-semibold text-fg"
         >
           Upcoming
         </h2>
@@ -75,7 +75,7 @@ export default async function BuyerBookingsPage() {
       <section aria-labelledby="past-heading">
         <h2
           id="past-heading"
-          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+          className="mb-4 text-xl font-semibold text-fg"
         >
           Past
         </h2>

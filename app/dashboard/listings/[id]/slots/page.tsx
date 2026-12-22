@@ -62,7 +62,7 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
           </div>
           <a
             href={`/dashboard/listings/${listing.id}/edit`}
-            className="text-sm text-primary hover:text-primary-dark dark:text-primary"
+            className="rounded text-sm font-medium text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
           >
             Edit Listing
           </a>

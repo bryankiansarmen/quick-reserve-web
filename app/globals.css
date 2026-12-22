@@ -20,6 +20,7 @@
   --fg: #0F172A;
   --fg-muted: #475569;
   --border-default: #E5E7EB;
+  --primary-fg: #2563EB; /* primary-coloured text, icons, focus rings */
 }
 
 /* Dark values */
@@ -30,6 +31,7 @@
   --fg: #F8FAFC;
   --fg-muted: #A8B5C7; /* >=4.5:1 on page, surface, surface-muted */
   --border-default: #374151;
+  --primary-fg: #60A5FA; /* >=4.5:1 on dark page and surface */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -40,6 +42,7 @@
     --fg: #F8FAFC;
     --fg-muted: #A8B5C7;
     --border-default: #374151;
+    --primary-fg: #60A5FA;
   }
 }
 
@@ -54,6 +57,7 @@
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-border-default: var(--border-default);
+  --color-primary-fg: var(--primary-fg);
 
   --font-sans: var(--font-inter), -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);

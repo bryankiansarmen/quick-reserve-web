@@ -17,7 +17,7 @@ interface MobileNavProps {
 }
 
 const rowClass =
-  'block rounded-md px-3 py-3 text-base font-medium text-fg hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary'
+  'block rounded-md px-3 py-3 text-base font-medium text-fg hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary-fg'
 
 /** Hamburger + full-width sheet, visible below md only. */
 export function MobileNav({ links, signedIn, isSeller, initialTheme }: MobileNavProps) {
@@ -40,7 +40,7 @@ export function MobileNav({ links, signedIn, isSeller, initialTheme }: MobileNav
         aria-expanded={open}
         aria-controls="mobile-nav-sheet"
         onClick={() => setOpen(o => !o)}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-fg transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-fg transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
       >
         <Icon className="h-6 w-6" aria-hidden="true" />
       </button>

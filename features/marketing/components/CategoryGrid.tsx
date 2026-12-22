@@ -55,7 +55,7 @@ export function CategoryGrid({ counts }: CategoryGridProps) {
                 href={`/search?category=${value}`}
                 className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:border-primary hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white dark:bg-primary/20">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-fg transition-colors group-hover:bg-primary group-hover:text-white dark:bg-primary/20">
                   {CATEGORY_ICONS[value]}
                 </div>
                 <h3 className="mt-4 font-semibold text-lg text-slate-900 dark:text-white">

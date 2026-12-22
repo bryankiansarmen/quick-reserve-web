@@ -43,9 +43,9 @@ export async function Header() {
         <div className="flex h-16 items-center justify-between">
           <Link
             href="/"
-            className="flex items-center gap-2 text-xl font-bold text-fg transition-colors duration-150 ease-out hover:text-primary"
+            className="flex items-center gap-2 text-xl font-bold text-fg transition-colors duration-150 ease-out hover:text-primary-fg"
           >
-            <CalendarCheck className="h-6 w-6 text-primary" aria-hidden="true" />
+            <CalendarCheck className="h-6 w-6 text-primary-fg" aria-hidden="true" />
             Quick Reserve
           </Link>
 

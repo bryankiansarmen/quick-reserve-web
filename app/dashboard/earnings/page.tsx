@@ -50,30 +50,30 @@ export default async function SellerEarningsPage() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-3xl font-bold tracking-tight text-fg">
           Earnings
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm text-fg-muted">
           Track your space rental revenue from confirmed and completed bookings.
         </p>
       </header>
 
       {/* Total earnings summary */}
       <section aria-labelledby="summary-heading">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-default bg-surface p-6 shadow-sm">
           <h2
             id="summary-heading"
-            className="text-sm font-medium text-slate-500 dark:text-slate-400"
+            className="text-sm font-medium text-fg-muted"
           >
             Total Revenue
           </h2>
           <p
-            className="mt-2 text-4xl font-bold tracking-tight text-slate-900 dark:text-white"
+            className="mt-2 text-4xl font-bold tracking-tight text-fg"
             data-testid="total-earnings"
           >
             {formatPrice(total_cents)}
           </p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-fg-muted">
             Total from {bookings.length} confirmed/completed booking
             {bookings.length === 1 ? '' : 's'} across all your listings.
           </p>
@@ -84,7 +84,7 @@ export default async function SellerEarningsPage() {
       <section aria-labelledby="history-heading">
         <h2
           id="history-heading"
-          className="mb-4 text-xl font-semibold text-slate-900 dark:text-white"
+          className="mb-4 text-xl font-semibold text-fg"
         >
           Earnings History
         </h2>

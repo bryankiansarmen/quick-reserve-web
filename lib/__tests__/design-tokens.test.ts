@@ -56,6 +56,7 @@ describe("globals.css design tokens", () => {
     "--color-fg",
     "--color-fg-muted",
     "--color-border-default",
+    "--color-primary-fg",
   ])("defines %s", (token) => {
     expect(css).toContain(token + ":");
   });
@@ -86,6 +87,12 @@ describe("globals.css design tokens", () => {
           expect(contrast(t[text], t[surface])).toBeGreaterThanOrEqual(4.5);
         });
       }
+    }
+    for (const surface of ["page", "surface"]) {
+      it(`primary-fg on ${surface} is at least 4.5:1`, () => {
+        expect(t["primary-fg"]).toBeDefined();
+        expect(contrast(t["primary-fg"], t[surface])).toBeGreaterThanOrEqual(4.5);
+      });
     }
   });
 });

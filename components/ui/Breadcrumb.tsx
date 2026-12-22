@@ -46,7 +46,7 @@ export function Breadcrumb({
         <li>
           <Link
             href={homeHref}
-            className="text-slate-600 dark:text-slate-400 hover:text-primary dark:hover:text-primary transition-colors"
+            className="text-slate-600 dark:text-slate-400 hover:text-primary-fg dark:hover:text-primary-fg transition-colors"
           >
             {homeLabel}
           </Link>
@@ -68,7 +68,7 @@ export function Breadcrumb({
             ) : (
               <Link
                 href={item.href}
-                className="text-slate-600 dark:text-slate-400 hover:text-primary dark:hover:text-primary transition-colors"
+                className="text-slate-600 dark:text-slate-400 hover:text-primary-fg dark:hover:text-primary-fg transition-colors"
               >
                 {item.label}
               </Link>

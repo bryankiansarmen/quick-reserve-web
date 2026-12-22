@@ -122,7 +122,7 @@ export function SearchFilters({
             type="button"
             onClick={handleReset}
             disabled={activeCount === 0}
-            className="text-sm text-fg hover:underline focus:outline-none focus-visible:ring-2 ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="text-sm text-fg hover:underline focus:outline-none focus-visible:ring-2 ring-primary-fg disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Reset all filters"
           >
             Reset

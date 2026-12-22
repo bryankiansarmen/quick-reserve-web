@@ -10,7 +10,7 @@ import {
 
 const controlClass =
   'block w-full rounded-lg border border-default bg-surface px-3 py-2 text-sm text-fg ' +
-  'placeholder:text-fg-muted focus:outline-none focus-visible:ring-2 ring-primary ' +
+  'placeholder:text-fg-muted focus:outline-none focus-visible:ring-2 ring-primary-fg ' +
   'aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-50'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(

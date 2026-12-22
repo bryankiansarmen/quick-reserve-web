@@ -28,7 +28,7 @@ export function FeaturedListings({ listings }: FeaturedListingsProps) {
           </div>
           <Link
             href="/search"
-            className="text-sm font-medium text-primary hover:text-primary-dark transition-colors"
+            className="text-sm font-medium text-primary-fg hover:text-primary-dark transition-colors"
           >
             View all spaces →
           </Link>

@@ -60,7 +60,7 @@ export function ListingCard({ listing }: ListingCardProps) {
         />
         {listing.booking_mode === 'instant' && (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2.5 py-1 text-xs font-semibold text-fg shadow-sm">
-            <Zap className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <Zap className="h-3.5 w-3.5 text-primary-fg" aria-hidden="true" />
             Instant Book
           </span>
         )}

@@ -104,7 +104,7 @@ export default async function DashboardPage() {
           </h2>
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-default bg-surface p-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary dark:bg-primary/20 dark:text-fg">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary-fg dark:bg-primary/20 dark:text-fg">
                 <Inbox className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
@@ -112,7 +112,7 @@ export default async function DashboardPage() {
                 <Link
                   id="incoming-bookings-link"
                   href="/dashboard/seller-bookings"
-                  className="text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="text-sm font-medium text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
                 >
                   Pending {pendingCount === 1 ? 'request' : 'requests'}
                 </Link>

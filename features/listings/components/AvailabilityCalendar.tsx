@@ -75,7 +75,7 @@ export function AvailabilityCalendar({
                 <h3
                   id={headingId}
                   tabIndex={headingTabIndex}
-                  className="mb-3 rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                  className="mb-3 rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2"
                 >
                   {dateLabel}
                 </h3>
@@ -206,7 +206,7 @@ function SlotRadioGroup({
               if (!slot.is_booked) setActiveId(slot.id)
             }}
             onKeyDown={event => handleKeyDown(event, slot)}
-            className={`relative flex min-h-11 flex-col items-start rounded-lg border-2 px-3 py-2 text-left transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${stateClasses}`}
+            className={`relative flex min-h-11 flex-col items-start rounded-lg border-2 px-3 py-2 text-left transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fg focus-visible:ring-offset-2 ${stateClasses}`}
           >
             <span className={`pr-5 text-sm font-medium ${slot.is_booked ? 'line-through' : ''}`}>
               {timeRange}
@@ -242,7 +242,7 @@ function ReadOnlyDate({
         <h3
           id={headingId}
           tabIndex={headingTabIndex}
-          className="rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+          className="rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2"
         >
           {dateLabel}
         </h3>
