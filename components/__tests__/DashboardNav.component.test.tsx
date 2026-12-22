@@ -14,6 +14,12 @@ function links() {
 describe('DashboardNav', () => {
   beforeEach(() => mockPathname.mockReturnValue('/dashboard'))
 
+  it('pads the mobile tab bar for the safe-area inset', () => {
+    render(<DashboardNav isSeller={false} />)
+    const tabBar = links().find((n) => n.className.includes('lg:hidden'))
+    expect(tabBar?.className).toContain('pb-[env(safe-area-inset-bottom)]')
+  })
+
   it('shows 2 items for a buyer in each nav', () => {
     render(<DashboardNav isSeller={false} />)
     for (const nav of links()) {

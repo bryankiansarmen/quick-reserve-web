@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import { Button } from './Button'
+import { useDialogFocus } from './useDialogFocus'
 
 interface ConfirmDialogProps {
   isOpen: boolean
@@ -16,9 +17,6 @@ interface ConfirmDialogProps {
   /** Locks the dialog (Escape, backdrop, cancel) and shows a spinner on confirm. */
   loading?: boolean
 }
-
-const FOCUSABLE =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 export function ConfirmDialog({
   isOpen,
@@ -35,61 +33,13 @@ export function ConfirmDialog({
   const titleId = useId()
   const messageId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const latest = useRef({ onCancel, loading })
-  useEffect(() => {
-    latest.current = { onCancel, loading }
+  useDialogFocus(panelRef, {
+    isOpen,
+    onEscape: () => {
+      if (!loading) onCancel()
+    },
+    initialFocus: isDestructive ? '[data-dialog-cancel]' : '[data-dialog-confirm]',
   })
-
-  // Move focus in on open; restore it to the opener on close.
-  useEffect(() => {
-    if (!isOpen) return
-    const opener = document.activeElement as HTMLElement | null
-    panelRef.current
-      ?.querySelector<HTMLElement>(isDestructive ? '[data-dialog-cancel]' : '[data-dialog-confirm]')
-      ?.focus()
-    return () => {
-      if (opener && document.contains(opener)) opener.focus()
-    }
-    // isDestructive intentionally not a dependency: only the open transition matters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen])
-
-  // Escape + focus trap.
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!latest.current.loading) latest.current.onCancel()
-        return
-      }
-      if (e.key !== 'Tab') return
-      const panel = panelRef.current
-      if (!panel) return
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (el) => !(el as HTMLButtonElement).disabled,
-      )
-      if (items.length === 0) {
-        e.preventDefault()
-        panel.focus()
-        return
-      }
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (!panel.contains(active)) {
-        e.preventDefault()
-        first.focus()
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen])
 
   if (!isOpen) return null
 

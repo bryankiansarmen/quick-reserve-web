@@ -67,7 +67,7 @@ export function DashboardNav({ isSeller }: { isSeller: boolean }) {
 
       <nav
         aria-label="Dashboard mobile"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-surface lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="flex">
           {items.map(item => {

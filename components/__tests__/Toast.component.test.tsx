@@ -12,6 +12,17 @@ afterEach(() => {
 })
 
 describe('Toast', () => {
+  it('sits above the mobile bottom bars below lg', () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    )
+    const region = screen.getByRole('status')
+    expect(region.className).toContain('bottom-24')
+    expect(region.className).toContain('lg:bottom-4')
+  })
+
   it('shows a message in a status region and auto-dismisses after 4000ms', () => {
     vi.useFakeTimers()
     render(
