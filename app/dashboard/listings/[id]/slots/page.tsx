@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { fetchSlots } from '@/features/availability/actions'
 import { AddSlotForm } from '@/features/availability/components/AddSlotForm'
+import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { SlotList } from '@/features/availability/components/SlotList'
 
 interface PageProps {
@@ -37,20 +38,17 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
   const slots = await fetchSlots(id)
   
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div>
         {/* Breadcrumb navigation */}
-        <nav className="mb-6 text-sm" aria-label="Breadcrumb">
-          <ol className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-            <li><a href="/dashboard" className="hover:text-slate-900 dark:hover:text-white">Dashboard</a></li>
-            <li aria-hidden="true">›</li>
-            <li><a href="/dashboard/listings" className="hover:text-slate-900 dark:hover:text-white">Listings</a></li>
-            <li aria-hidden="true">›</li>
-            <li className="text-slate-900 dark:text-white font-medium">{listing.title}</li>
-            <li aria-hidden="true">›</li>
-            <li className="text-slate-900 dark:text-white">Availability</li>
-          </ol>
-        </nav>
+        <Breadcrumb
+          homeLabel="Dashboard"
+          homeHref="/dashboard"
+          items={[
+            { label: 'Listings', href: '/dashboard/listings' },
+            { label: listing.title, href: `/dashboard/listings/${listing.id}/edit` },
+          ]}
+          currentPage="Availability"
+        />
         
         {/* Listing info card */}
         <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-4 mb-8">
@@ -73,7 +71,7 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
         </div>
         
         {/* Main content - two column layout on desktop */}
-        <div className="grid lg:grid-cols-2 gap-8">
+        <div className="grid xl:grid-cols-2 gap-8">
           {/* Left: Add slot form */}
           <div>
             <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
@@ -99,7 +97,6 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
             </div>
           </div>
         </div>
-      </div>
     </div>
   )
 }

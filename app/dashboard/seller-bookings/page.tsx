@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getSellerBookings } from '@/features/bookings/queries'
 import { SellerBookingCard } from '@/features/bookings/components/SellerBookingCard'
@@ -48,17 +47,8 @@ export default async function SellerBookingsPage() {
   const { pending, other } = await getSellerBookings(supabase)
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950">
-      <div className="mx-auto max-w-4xl space-y-8">
+    <div className="space-y-8">
         <header>
-          <div className="mb-1">
-            <Link
-              href="/dashboard"
-              className="text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              ← Dashboard
-            </Link>
-          </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Incoming Bookings
           </h1>
@@ -109,8 +99,7 @@ export default async function SellerBookingsPage() {
             <SellerSectionEmpty title="No past bookings yet" />
           )}
         </section>
-      </div>
-    </main>
+    </div>
   )
 }
 

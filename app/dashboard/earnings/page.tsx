@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getSellerEarnings } from '@/features/bookings/queries'
 import { SellerEarningsCard } from '@/features/bookings/components/SellerEarningsCard'
@@ -49,17 +48,8 @@ export default async function SellerEarningsPage() {
   const { total_cents, bookings } = await getSellerEarnings(supabase)
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950">
-      <div className="mx-auto max-w-4xl space-y-8">
+    <div className="space-y-8">
         <header>
-          <div className="mb-1">
-            <Link
-              href="/dashboard"
-              className="text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              ← Dashboard
-            </Link>
-          </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Earnings
           </h1>
@@ -117,7 +107,6 @@ export default async function SellerEarningsPage() {
             />
           )}
         </section>
-      </div>
-    </main>
+    </div>
   )
 }

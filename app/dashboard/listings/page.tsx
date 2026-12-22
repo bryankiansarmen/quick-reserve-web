@@ -60,18 +60,9 @@ export default async function SellerListingsPage() {
     .order('created_at', { ascending: false })
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950">
-      <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
         <header className="flex items-center justify-between">
           <div>
-            <div className="mb-1">
-              <Link
-                href="/dashboard"
-                className="text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-              >
-                ← Dashboard
-              </Link>
-            </div>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               My Listings
             </h1>
@@ -175,7 +166,6 @@ export default async function SellerListingsPage() {
             ))}
           </ul>
         )}
-      </div>
-    </main>
+    </div>
   )
 }

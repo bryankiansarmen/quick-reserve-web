@@ -1,7 +1,6 @@
 export default function SellerBookingsLoading() {
   return (
-    <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950">
-      <div className="mx-auto max-w-4xl space-y-8 animate-pulse">
+    <div className="space-y-8 animate-pulse">
         {/* Header skeleton */}
         <header>
           <div className="mb-1 h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -57,7 +56,6 @@ export default function SellerBookingsLoading() {
             ))}
           </div>
         </section>
-      </div>
-    </main>
+    </div>
   )
 }

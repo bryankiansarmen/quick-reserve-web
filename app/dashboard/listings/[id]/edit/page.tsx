@@ -1,5 +1,4 @@
 import { redirect, notFound } from 'next/navigation'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { ListingForm } from '@/features/listings/components/ListingForm'
 
@@ -44,17 +43,8 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950">
-      <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
         <header>
-          <div className="mb-1">
-            <Link
-              href="/dashboard/listings"
-              className="text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              ← My Listings
-            </Link>
-          </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Edit listing
           </h1>
@@ -77,7 +67,6 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
             }}
           />
         </section>
-      </div>
-    </main>
+    </div>
   )
 }
