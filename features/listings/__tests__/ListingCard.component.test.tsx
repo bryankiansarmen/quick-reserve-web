@@ -36,12 +36,33 @@ describe('ListingCard', () => {
     expect(screen.getByText('(12)')).toBeInTheDocument()
   })
 
-  it('rating has accessible label', () => {
+  it('link accessible name includes price, mode and rating', () => {
     render(
-      <ListingCard listing={{ ...mockListing, avg_rating: 4.5, review_count: 12 }} />,
+      <ListingCard
+        listing={{ ...mockListing, avg_rating: 4.5, review_count: 12, booking_mode: 'instant' }}
+      />,
     )
 
-    expect(screen.getByLabelText('Rated 4.5 out of 5 from 12 reviews')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: 'View details for Modern Photography Studio, $85/hour, Instant Book, rated 4.5 out of 5 from 12 reviews',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('request listing with no reviews ends in new listing and has no Instant Book', () => {
+    render(
+      <ListingCard
+        listing={{ ...mockListing, avg_rating: 0, review_count: 0, booking_mode: 'request' }}
+      />,
+    )
+
+    expect(
+      screen.getByRole('link', {
+        name: 'View details for Modern Photography Studio, $85/hour, new listing',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Instant Book')).not.toBeInTheDocument()
   })
 
   it('shows New when there are no reviews', () => {
@@ -55,7 +76,6 @@ describe('ListingCard', () => {
 
     expect(screen.getByText('New')).toBeInTheDocument()
     expect(screen.queryByText('(0)')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/Rated/)).not.toBeInTheDocument()
   })
 
   it('shows Instant Book chip for instant listings', () => {
@@ -108,10 +128,7 @@ describe('ListingCard', () => {
     render(<ListingCard listing={mockListing} />)
 
     const link = screen.getByRole('link')
-    expect(link).toHaveAttribute(
-      'aria-label',
-      'View details for Modern Photography Studio'
-    )
+    expect(link.getAttribute('aria-label')).toMatch(/^View details for Modern Photography Studio/)
   })
 
   it('displays price as short format (no decimals for whole dollars)', () => {

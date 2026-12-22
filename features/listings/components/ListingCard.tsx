@@ -28,11 +28,24 @@ interface ListingCardProps {
 export function ListingCard({ listing }: ListingCardProps) {
   const displayImage = getFirstAllowedImage(listing.images)
 
+  // The link's aria-label replaces its descendants' text for assistive tech, so
+  // it must carry every fact a renter needs: price, booking mode and rating.
+  const ratingLabel =
+    listing.review_count > 0
+      ? `rated ${listing.avg_rating.toFixed(1)} out of 5 from ${listing.review_count} reviews`
+      : 'new listing'
+  const accessibleName = [
+    `View details for ${listing.title}`,
+    `${formatPriceShort(listing.price_cents)}/hour`,
+    ...(listing.booking_mode === 'instant' ? ['Instant Book'] : []),
+    ratingLabel,
+  ].join(', ')
+
   return (
     <Link
       href={`/listings/${listing.id}`}
       className="group block rounded-2xl overflow-hidden border border-default bg-surface shadow-sm hover:shadow-lg transition-shadow duration-150 ease-out"
-      aria-label={`View details for ${listing.title}`}
+      aria-label={accessibleName}
       data-testid="listing-card"
     >
       {/* Image: 4:3 aspect ratio with zoom on hover */}
@@ -78,11 +91,7 @@ export function ListingCard({ listing }: ListingCardProps) {
 
           {/* Rating, or "New" when there are no reviews yet */}
           {listing.review_count > 0 ? (
-            <div
-              className="flex items-center gap-1 text-sm"
-              role="img"
-              aria-label={`Rated ${listing.avg_rating.toFixed(1)} out of 5 from ${listing.review_count} reviews`}
-            >
+            <div className="flex items-center gap-1 text-sm">
               <Star className="h-4 w-4 fill-warning text-warning" aria-hidden="true" />
               <span className="font-medium text-fg">{listing.avg_rating.toFixed(1)}</span>
               <span className="text-fg-muted">({listing.review_count})</span>
