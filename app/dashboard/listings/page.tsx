@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import ListingStatusToggle from '@/features/listings/components/ListingStatusToggle'
-import { StatusBadge, type BadgeStatus } from '@/components/ui/StatusBadge'
+import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { Building2 } from 'lucide-react'
@@ -134,7 +134,7 @@ export default async function SellerListingsPage() {
                       <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
                         {listing.title}
                       </h2>
-                      <StatusBadge status={listing.status as BadgeStatus} />
+                      <StatusBadge status={listing.status} />
                     </div>
                     <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
                       {categoryLabels[listing.category] ?? listing.category} ·{' '}

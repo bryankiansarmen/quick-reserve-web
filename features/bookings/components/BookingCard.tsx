@@ -12,7 +12,6 @@ interface BookingCardProps {
   booking: BuyerBookingListItem
 }
 
-
 /**
  * BookingCard: single buyer booking row for the dashboard.
  *

@@ -18,43 +18,38 @@ export type BadgeStatus =
   | 'published'
   | 'archived'
 
-// Dark mode: token text on a /20 tint of the dark surface falls below 4.5:1,
-// so dark text uses `text-fg`; the icon and label still carry the meaning.
-const NEUTRAL = 'bg-surface-muted text-fg-muted'
-const config: Record<BadgeStatus, { label: string; icon: LucideIcon; classes: string }> = {
-  pending: {
-    label: 'Pending',
-    icon: Clock,
-    classes: 'bg-warning/10 text-warning dark:bg-warning/20 dark:text-fg',
-  },
-  confirmed: {
-    label: 'Confirmed',
-    icon: CircleCheck,
-    classes: 'bg-success/10 text-success dark:bg-success/20 dark:text-fg',
-  },
-  published: {
-    label: 'Published',
-    icon: Globe,
-    classes: 'bg-success/10 text-success dark:bg-success/20 dark:text-fg',
-  },
-  cancelled: {
-    label: 'Cancelled',
-    icon: CircleX,
-    classes: 'bg-danger/10 text-danger dark:bg-danger/20 dark:text-fg',
-  },
-  completed: { label: 'Completed', icon: CheckCheck, classes: NEUTRAL },
-  draft: { label: 'Draft', icon: FilePen, classes: NEUTRAL },
-  archived: { label: 'Archived', icon: Archive, classes: NEUTRAL },
+// Label text is always `text-fg` (4.5:1 on every tint in both modes). Status
+// colour lives in the tinted background and the icon, and the text label
+// means colour is never the only signal.
+const NEUTRAL = { bg: 'bg-surface-muted', icon: 'text-fg-muted' }
+const config: Record<BadgeStatus, { label: string; icon: LucideIcon; bg: string; iconColor: string }> = {
+  pending: { label: 'Pending', icon: Clock, bg: 'bg-warning/10 dark:bg-warning/20', iconColor: 'text-warning' },
+  confirmed: { label: 'Confirmed', icon: CircleCheck, bg: 'bg-success/10 dark:bg-success/20', iconColor: 'text-success' },
+  published: { label: 'Published', icon: Globe, bg: 'bg-success/10 dark:bg-success/20', iconColor: 'text-success' },
+  cancelled: { label: 'Cancelled', icon: CircleX, bg: 'bg-danger/10 dark:bg-danger/20', iconColor: 'text-danger' },
+  completed: { label: 'Completed', icon: CheckCheck, bg: NEUTRAL.bg, iconColor: NEUTRAL.icon },
+  draft: { label: 'Draft', icon: FilePen, bg: NEUTRAL.bg, iconColor: NEUTRAL.icon },
+  archived: { label: 'Archived', icon: Archive, bg: NEUTRAL.bg, iconColor: NEUTRAL.icon },
+}
+
+function capitalise(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 /** Status pill: always pairs colour with an icon and a text label. */
-export function StatusBadge({ status }: { status: BadgeStatus }) {
-  const { label, icon: Icon, classes } = config[status]
+export function StatusBadge({ status }: { status: BadgeStatus | (string & {}) }) {
+  const known = config[status as BadgeStatus]
+  const { label, icon: Icon, bg, iconColor } = known ?? {
+    label: capitalise(String(status)),
+    icon: Archive,
+    bg: NEUTRAL.bg,
+    iconColor: NEUTRAL.icon,
+  }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${classes}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-fg ${bg}`}
     >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      <Icon className={`h-3.5 w-3.5 ${iconColor}`} aria-hidden="true" />
       {label}
     </span>
   )

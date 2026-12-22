@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSellerBookings } from '@/features/bookings/queries'
 import { SellerBookingCard } from '@/features/bookings/components/SellerBookingCard'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Button } from '@/components/ui/Button'
 import { Inbox } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -114,5 +115,16 @@ export default async function SellerBookingsPage() {
 }
 
 function SellerSectionEmpty({ title, description }: { title: string; description?: string }) {
-  return <EmptyState icon={Inbox} title={title} description={description} />
+  return (
+    <EmptyState
+      icon={Inbox}
+      title={title}
+      description={description}
+      action={
+        <Button asChild variant="secondary" href="/dashboard/listings">
+          Manage listings
+        </Button>
+      }
+    />
+  )
 }
