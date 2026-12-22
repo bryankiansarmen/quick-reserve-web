@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useId, useRef } from 'react'
+import { Button } from './Button'
 
 interface ConfirmDialogProps {
   isOpen: boolean
@@ -12,7 +13,12 @@ interface ConfirmDialogProps {
   onCancel: () => void
   isDestructive?: boolean
   confirmDisabled?: boolean
+  /** Locks the dialog (Escape, backdrop, cancel) and shows a spinner on confirm. */
+  loading?: boolean
 }
+
+const FOCUSABLE =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 export function ConfirmDialog({
   isOpen,
@@ -24,61 +30,114 @@ export function ConfirmDialog({
   onCancel,
   isDestructive = false,
   confirmDisabled = false,
+  loading = false,
 }: ConfirmDialogProps) {
+  const titleId = useId()
+  const messageId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const latest = useRef({ onCancel, loading })
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onCancel()
+    latest.current = { onCancel, loading }
+  })
+
+  // Move focus in on open; restore it to the opener on close.
+  useEffect(() => {
+    if (!isOpen) return
+    const opener = document.activeElement as HTMLElement | null
+    panelRef.current
+      ?.querySelector<HTMLElement>(isDestructive ? '[data-dialog-cancel]' : '[data-dialog-confirm]')
+      ?.focus()
+    return () => {
+      if (opener && document.contains(opener)) opener.focus()
+    }
+    // isDestructive intentionally not a dependency: only the open transition matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
+
+  // Escape + focus trap.
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!latest.current.loading) latest.current.onCancel()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const panel = panelRef.current
+      if (!panel) return
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => !(el as HTMLButtonElement).disabled,
+      )
+      if (items.length === 0) {
+        e.preventDefault()
+        panel.focus()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (!panel.contains(active)) {
+        e.preventDefault()
+        first.focus()
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
       }
     }
-
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [isOpen, onCancel])
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen])
 
   if (!isOpen) return null
+
+  const handleBackdrop = () => {
+    if (!loading) onCancel()
+  }
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={onCancel}
-      aria-labelledby="dialog-title"
-      role="dialog"
-      aria-modal="true"
+      onClick={handleBackdrop}
     >
       <div
-        className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-md w-full mx-4 p-6"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
+        tabIndex={-1}
+        className="mx-4 w-full max-w-md rounded-lg bg-surface p-6 shadow-xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2
-          id="dialog-title"
-          className="text-lg font-semibold text-slate-900 dark:text-white mb-2"
-        >
+        <h2 id={titleId} className="mb-2 text-lg font-semibold text-fg">
           {title}
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
+        <p id={messageId} className="mb-6 text-sm text-fg-muted">
           {message}
         </p>
         <div className="flex justify-end gap-3">
-          <button
+          <Button
+            data-dialog-cancel=""
             type="button"
+            variant="secondary"
             onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            disabled={loading}
           >
             {cancelLabel}
-          </button>
-          <button
+          </Button>
+          <Button
+            data-dialog-confirm=""
             type="button"
+            variant={isDestructive ? 'destructive' : 'primary'}
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              isDestructive
-                ? 'bg-red-600 hover:bg-red-500 text-white'
-                : 'bg-primary hover:bg-primary-dark text-white'
-            } ${confirmDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            loading={loading}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

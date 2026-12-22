@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { ToastProvider } from '@/components/ui/Toast'
 import { SellerBookingCard } from '../components/SellerBookingCard'
 import type { SellerBookingListItem } from '../types'
 
@@ -39,7 +40,7 @@ function makeBooking(
 
 describe('SellerBookingCard Component', () => {
   it('renders listing title, location, status badge, and buyer name', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed' })} />, { wrapper: ToastProvider })
 
     expect(screen.getByText('Sunlit Photography Studio')).toBeInTheDocument()
     expect(screen.getByText('Downtown')).toBeInTheDocument()
@@ -49,12 +50,12 @@ describe('SellerBookingCard Component', () => {
   })
 
   it('renders the formatted amount', () => {
-    render(<SellerBookingCard booking={makeBooking({ amount_cents: 9900 })} />)
+    render(<SellerBookingCard booking={makeBooking({ amount_cents: 9900 })} />, { wrapper: ToastProvider })
     expect(screen.getByText('$99.00')).toBeInTheDocument()
   })
 
   it('renders the slot date and time range', () => {
-    render(<SellerBookingCard booking={makeBooking()} />)
+    render(<SellerBookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
 
     // formatAvailabilityDate produces e.g. "Monday, August 10" (no year)
     expect(screen.getByText(/\w+day, \w+ \d+/i)).toBeInTheDocument()
@@ -65,52 +66,52 @@ describe('SellerBookingCard Component', () => {
   })
 
   it('renders a fallback initials block when there is no image', () => {
-    render(<SellerBookingCard booking={makeBooking()} />)
+    render(<SellerBookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
     expect(screen.getByText('S')).toBeInTheDocument()
   })
 
   it('shows Accept and Decline buttons for a pending request-mode booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'pending', booking_mode: 'request' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'pending', booking_mode: 'request' })} />, { wrapper: ToastProvider })
 
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
   })
 
   it('hides Accept/Decline for a pending booking on an instant-mode listing', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'pending', booking_mode: 'instant' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'pending', booking_mode: 'instant' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
   })
 
   it('hides Accept/Decline for a confirmed request-mode booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed', booking_mode: 'request' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed', booking_mode: 'request' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
   })
 
   it('hides Accept/Decline for a cancelled request-mode booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'cancelled', booking_mode: 'request' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'cancelled', booking_mode: 'request' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
   })
 
   it('shows a "Cancel booking" button for a cancellable confirmed booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed' })} />, { wrapper: ToastProvider })
 
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
   })
 
   it('hides the "Cancel booking" button once the slot has started (can_cancel false)', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed', can_cancel: false })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed', can_cancel: false })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 
   it('hides the "Cancel booking" button for a cancelled booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'cancelled' })} />)
+    render(<SellerBookingCard booking={makeBooking({ status: 'cancelled' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })

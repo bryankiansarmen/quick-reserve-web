@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/Toast'
 
 interface CancelBookingButtonProps {
   bookingId: string
@@ -22,6 +23,7 @@ export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
   const [isPending, startTransition] = useTransition()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { show } = useToast()
 
   const handleCancel = () => {
     setErrorMessage(null)
@@ -43,6 +45,7 @@ export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
         }
 
         setConfirmOpen(false)
+        show('Booking cancelled')
         router.refresh()
       } catch {
         setErrorMessage('Something went wrong. Please try again.')
@@ -67,7 +70,7 @@ export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
         message="Are you sure you want to cancel? The time slot will be released and made available to other guests."
         confirmLabel={isPending ? 'Cancelling…' : 'Yes, cancel booking'}
         cancelLabel="Keep booking"
-        confirmDisabled={isPending}
+        loading={isPending}
         onConfirm={handleCancel}
         onCancel={() => setConfirmOpen(false)}
         isDestructive
