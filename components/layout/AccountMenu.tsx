@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -37,6 +37,7 @@ export function AccountMenu({ name, email, avatarUrl, isSeller, initialTheme }: 
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
   const pathname = usePathname()
   const [lastPath, setLastPath] = useState(pathname)
 
@@ -72,8 +73,8 @@ export function AccountMenu({ name, email, avatarUrl, isSeller, initialTheme }: 
       <button
         ref={buttonRef}
         type="button"
-        aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         aria-label="Account menu"
         onClick={() => setOpen(o => !o)}
         className="inline-flex items-center gap-1.5 rounded-full p-1 transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
@@ -90,27 +91,32 @@ export function AccountMenu({ name, email, avatarUrl, isSeller, initialTheme }: 
 
       {open && (
         <div
-          role="menu"
-          aria-label="Account"
+          id={panelId}
           className="absolute right-0 mt-2 w-60 rounded-xl border border-default bg-surface p-1 shadow-lg"
         >
           <div className="border-b border-default px-3 py-2">
             <p className="truncate text-sm font-semibold text-fg">{name || email}</p>
             {name && <p className="truncate text-xs text-fg-muted">{email}</p>}
           </div>
-          <div className="py-1">
-            <Link role="menuitem" href="/dashboard" className={itemClass}>
-              Dashboard
-            </Link>
-            <Link role="menuitem" href="/dashboard/bookings" className={itemClass}>
-              My bookings
-            </Link>
-            {isSeller && (
-              <Link role="menuitem" href="/dashboard/listings" className={itemClass}>
-                My listings
+          <ul className="py-1">
+            <li>
+              <Link href="/dashboard" className={itemClass}>
+                Dashboard
               </Link>
+            </li>
+            <li>
+              <Link href="/dashboard/bookings" className={itemClass}>
+                My bookings
+              </Link>
+            </li>
+            {isSeller && (
+              <li>
+                <Link href="/dashboard/listings" className={itemClass}>
+                  My listings
+                </Link>
+              </li>
             )}
-          </div>
+          </ul>
           <div className="flex items-center justify-between border-t border-default px-3 py-1">
             <span className="text-sm text-fg-muted">Theme</span>
             <ThemeToggle initial={initialTheme} />
