@@ -42,6 +42,10 @@ async function marketplace(listingOverrides: Record<string, unknown> = {}) {
     slot_id: slot.id,
     status: 'pending' as const,
     amount_cents: listing.price_cents,
+    capture_method:
+      listingOverrides.booking_mode === 'instant'
+        ? ('automatic' as const)
+        : ('manual' as const),
   }
   return { sellerClient, seller, buyerClient, booking }
 }

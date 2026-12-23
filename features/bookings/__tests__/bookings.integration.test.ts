@@ -164,6 +164,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
         buyer_id: buyer.id,
         slot_id: slot.id,
         amount_cents: 5000,
+        capture_method: 'manual',
       })
       .select()
       .single()
@@ -182,6 +183,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
         buyer_id: buyer.id,
         slot_id: slot.id,
         amount_cents: 5000,
+        capture_method: 'manual',
       })
 
     expect(secondErr).toBeNull()
@@ -247,6 +249,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
       buyer_id: buyer.id,
       slot_id: slot.id,
       amount_cents: 5000,
+      capture_method: 'manual',
     }
 
     const { data: b1 } = await buyerClient
