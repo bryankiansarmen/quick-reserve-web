@@ -33,7 +33,7 @@ export default async function BuyerBookingsPage() {
     redirect('/login')
   }
 
-  const { upcoming, past } = await getBuyerBookings(supabase)
+  const { upcoming, past } = await getBuyerBookings(supabase, user.id)
 
   return (
     <div className="space-y-8">

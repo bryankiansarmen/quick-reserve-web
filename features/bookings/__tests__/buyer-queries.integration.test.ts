@@ -151,7 +151,7 @@ describe('getBuyerBookings', () => {
       slot_id: slot3.id,
     })
 
-    const result = await getBuyerBookings(buyer1Client)
+    const result = await getBuyerBookings(buyer1Client, buyer1.id)
 
     const allIds = [...result.upcoming, ...result.past].map((b) => b.id)
     expect(allIds).toHaveLength(2)
@@ -164,7 +164,7 @@ describe('getBuyerBookings', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('empty')
     createdUserIds.push(buyer.id)
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     expect(result.upcoming).toHaveLength(0)
     expect(result.past).toHaveLength(0)
@@ -191,7 +191,7 @@ describe('getBuyerBookings', () => {
       slot_id: slot2.id,
     })
 
-    const result = await getBuyerBookings(buyer1Client)
+    const result = await getBuyerBookings(buyer1Client, buyer1.id)
 
     const allIds = [...result.upcoming, ...result.past].map((b) => b.id)
     expect(allIds).toContain(buyer1Booking.id)
@@ -240,7 +240,7 @@ describe('getBuyerBookings', () => {
       status: 'cancelled',
     })
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     expect(result.upcoming.map((b) => b.id)).toEqual([upcomingBooking.id])
     expect(result.past.map((b) => b.id).sort()).toEqual(
@@ -265,7 +265,7 @@ describe('getBuyerBookings', () => {
       amount_cents: 9900,
     })
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     const item = [...result.upcoming, ...result.past].find((b) => b.id === booking.id)
     expect(item).toBeDefined()
@@ -295,7 +295,7 @@ describe('getBuyerBookings', () => {
       status: 'completed',
     })
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     const item = result.past.find((b) => b.id === booking.id)
     expect(item).toBeDefined()
@@ -324,7 +324,7 @@ describe('getBuyerBookings', () => {
     })
     expect(reviewError).toBeNull()
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     const item = result.past.find((b) => b.id === booking.id)
     expect(item).toBeDefined()

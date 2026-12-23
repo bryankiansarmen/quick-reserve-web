@@ -120,7 +120,7 @@ describe('getSellerEarnings', () => {
       amount_cents: 9000,
     })
 
-    const result = await getSellerEarnings(sellerClient)
+    const result = await getSellerEarnings(sellerClient, seller.id)
 
     expect(result.bookings).toHaveLength(2)
     expect(result.bookings.map((b) => b.id)).toContain(ownBooking1.id)
@@ -153,7 +153,7 @@ describe('getSellerEarnings', () => {
       amount_cents: 7000,
     })
 
-    const result = await getSellerEarnings(seller1Client)
+    const result = await getSellerEarnings(seller1Client, seller1.id)
 
     expect(result.bookings.map((b) => b.id)).toContain(ownBooking.id)
     expect(result.bookings.map((b) => b.id)).not.toContain(otherBooking.id)
@@ -201,7 +201,7 @@ describe('getSellerEarnings', () => {
       amount_cents: 8000,
     })
 
-    const result = await getSellerEarnings(sellerClient)
+    const result = await getSellerEarnings(sellerClient, seller.id)
 
     expect(result.bookings.map((b) => b.id).sort()).toEqual(
       [confirmedBooking.id, completedBooking.id].sort(),
@@ -215,7 +215,7 @@ describe('getSellerEarnings', () => {
     const { client: sellerClient, user: seller } = await signUpUser('earn-empty-seller')
     createdUserIds.push(seller.id)
 
-    const result = await getSellerEarnings(sellerClient)
+    const result = await getSellerEarnings(sellerClient, seller.id)
 
     expect(result.total_cents).toBe(0)
     expect(result.bookings).toHaveLength(0)
@@ -245,7 +245,7 @@ describe('getSellerEarnings', () => {
       .eq('id', buyer.id)
       .single()
 
-    const result = await getSellerEarnings(sellerClient)
+    const result = await getSellerEarnings(sellerClient, seller.id)
 
     const item = result.bookings.find((b) => b.id === booking.id)
     expect(item).toBeDefined()

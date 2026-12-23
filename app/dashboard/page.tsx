@@ -34,8 +34,8 @@ export default async function DashboardPage() {
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'there'
 
   const [{ upcoming }, sellerBookings] = await Promise.all([
-    getBuyerBookings(supabase),
-    isSeller ? getSellerBookings(supabase) : Promise.resolve(null),
+    getBuyerBookings(supabase, user.id),
+    isSeller ? getSellerBookings(supabase, user.id) : Promise.resolve(null),
   ])
   const nextBooking = upcoming[0]
   const pendingCount = sellerBookings?.pending.length ?? 0

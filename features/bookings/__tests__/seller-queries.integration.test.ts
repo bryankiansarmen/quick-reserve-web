@@ -118,7 +118,7 @@ describe('getSellerBookings', () => {
       slot_id: slot2.id,
     })
 
-    const result = await getSellerBookings(sellerClient)
+    const result = await getSellerBookings(sellerClient, seller.id)
 
     const allIds = [...result.pending, ...result.other].map((b) => b.id)
     expect(allIds).toHaveLength(2)
@@ -149,7 +149,7 @@ describe('getSellerBookings', () => {
       slot_id: slot2.id,
     })
 
-    const result = await getSellerBookings(seller1Client)
+    const result = await getSellerBookings(seller1Client, seller1.id)
 
     const allIds = [...result.pending, ...result.other].map((b) => b.id)
     expect(allIds).toContain(ownBooking.id)
@@ -160,7 +160,7 @@ describe('getSellerBookings', () => {
     const { client: sellerClient, user: seller } = await signUpUser('empty-seller')
     createdUserIds.push(seller.id)
 
-    const result = await getSellerBookings(sellerClient)
+    const result = await getSellerBookings(sellerClient, seller.id)
 
     expect(result.pending).toHaveLength(0)
     expect(result.other).toHaveLength(0)
@@ -196,7 +196,7 @@ describe('getSellerBookings', () => {
       status: 'cancelled',
     })
 
-    const result = await getSellerBookings(sellerClient)
+    const result = await getSellerBookings(sellerClient, seller.id)
 
     expect(result.pending.map((b) => b.id)).toEqual([pendingBooking.id])
     expect(result.other.map((b) => b.id).sort()).toEqual(
@@ -228,7 +228,7 @@ describe('getSellerBookings', () => {
       .eq('id', buyer.id)
       .single()
 
-    const result = await getSellerBookings(sellerClient)
+    const result = await getSellerBookings(sellerClient, seller.id)
 
     const item = [...result.pending, ...result.other].find((b) => b.id === booking.id)
     expect(item).toBeDefined()
