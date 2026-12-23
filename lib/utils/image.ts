@@ -1,19 +1,12 @@
-export const PLACEHOLDER_IMAGE = '/placeholder-listing.svg'
+import { IMAGE_REMOTE_PATTERNS } from '@/lib/constants/image-hosts'
 
-// Mirrors the `remotePatterns` allowlist in `next.config.ts`. Keep in sync —
-// `next/image` throws for hosts not configured there, so any remote URL must be
-// validated before being passed to an <Image>.
-const ALLOWED_REMOTE_PATTERNS = [
-  { protocol: 'http', hostname: '127.0.0.1', port: '54321' },
-  { protocol: 'https', hostname: '*.supabase.co' },
-  { protocol: 'https', hostname: 'images.unsplash.com' },
-  { protocol: 'https', hostname: '*.unsplash.com' },
-]
+export const PLACEHOLDER_IMAGE = '/placeholder-listing.svg'
 
 /**
  * Returns `true` if the URL can be safely passed to `next/image`:
  * - local public assets (starting with `/`),
- * - or a host matching the configured remote patterns in `next.config.ts`.
+ * - or a host in `IMAGE_REMOTE_PATTERNS`, the list `next.config.ts` uses.
+ *   `next/image` throws for any other host.
  */
 export function isAllowedImageSrc(src: string): boolean {
   if (src.startsWith('/')) return true
@@ -25,7 +18,7 @@ export function isAllowedImageSrc(src: string): boolean {
     return false
   }
 
-  return ALLOWED_REMOTE_PATTERNS.some(pattern => {
+  return IMAGE_REMOTE_PATTERNS.some(pattern => {
     if (pattern.protocol !== url.protocol.replace(':', '')) return false
     if (pattern.hostname === '*') return true
     if (pattern.hostname.startsWith('*.')) {
