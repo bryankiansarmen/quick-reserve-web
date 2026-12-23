@@ -214,6 +214,49 @@ describe('getSellerBookings', () => {
     expect(byId.get(cancelled.id)!.request_state).toBeNull()
   })
 
+  it('flags only a cancelled, accepted, never-confirmed, expired request as payment_incomplete', async () => {
+    const { client: sellerClient, user: seller } = await signUpUser('unpaid-seller')
+    const { user: buyer } = await signUpUser('unpaid-buyer')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id)
+    const slots = []
+    for (let i = 0; i < 6; i++) slots.push(await createSlot(sellerClient, listing.id, futureTime(1, i * 3)))
+
+    const now = new Date().toISOString()
+    const base = {
+      listing_id: listing.id, buyer_id: buyer.id, capture_method: 'manual' as const, respond_by: futureTime(2),
+    }
+    const unpaid = await createBooking({
+      ...base, slot_id: slots[0].id, status: 'cancelled', authorized_at: now, accepted_at: now, cancel_reason: 'expired',
+    })
+    const unanswered = await createBooking({
+      ...base, slot_id: slots[1].id, status: 'cancelled', authorized_at: now, cancel_reason: 'expired',
+    })
+    const declined = await createBooking({
+      ...base, slot_id: slots[2].id, status: 'cancelled', authorized_at: now, accepted_at: now, cancel_reason: 'declined',
+    })
+    const sellerCancelled = await createBooking({
+      ...base, slot_id: slots[3].id, status: 'cancelled', authorized_at: now, accepted_at: now, cancel_reason: 'seller_cancelled',
+    })
+    const confirmedThenCancelled = await createBooking({
+      ...base, slot_id: slots[4].id, status: 'cancelled', authorized_at: now, accepted_at: now, confirmed_at: now, cancel_reason: 'expired',
+    })
+    const stillConfirming = await createBooking({
+      ...base, slot_id: slots[5].id, authorized_at: now, accepted_at: now,
+    })
+
+    const result = await getSellerBookings(sellerClient, seller.id)
+
+    const byId = new Map([...result.pending, ...result.other].map((b) => [b.id, b]))
+    expect(byId.get(unpaid.id)!.payment_incomplete).toBe(true)
+    for (const other of [unanswered, declined, sellerCancelled, confirmedThenCancelled, stillConfirming]) {
+      expect(byId.get(other.id)!.payment_incomplete).toBe(false)
+    }
+    // The reason itself stays on the server
+    expect(byId.get(unpaid.id)).not.toHaveProperty('cancel_reason')
+  })
+
   it('denormalizes listing, slot, and buyer fields into each list item', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('denorm-seller')
     const { client: buyerClient, user: buyer } = await signUpUser('denorm-buyer')

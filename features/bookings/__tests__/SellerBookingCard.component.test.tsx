@@ -19,6 +19,7 @@ function makeBooking(
     amount_cents: 8500,
     created_at: '2026-07-20T12:00:00Z',
     request_state: status === 'pending' ? 'awaiting_host' : null,
+    payment_incomplete: false,
     respond_by: status === 'pending' ? '2026-08-10T07:00:00Z' : null,
     // Default mirrors the data layer: pending/confirmed bookings with a
     // future slot are cancellable. Tests override it to model started slots.
@@ -111,6 +112,31 @@ describe('SellerBookingCard Component', () => {
       expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it('says the payment was not completed for an accepted request that ended unpaid', () => {
+    render(
+      <SellerBookingCard
+        booking={makeBooking({ status: 'cancelled', request_state: null, payment_incomplete: true, can_cancel: false })}
+      />,
+      { wrapper: ToastProvider },
+    )
+
+    const note = screen.getByText("You accepted this request, but the payment wasn't completed in time.")
+    expect(note).toHaveClass('text-sm', 'text-fg-muted')
+    // The card must not claim whether the buyer was charged
+    expect(screen.queryByText(/charged|refund/i)).not.toBeInTheDocument()
+  })
+
+  it('shows no payment note on other bookings', () => {
+    for (const status of ['pending', 'confirmed', 'cancelled'] as const) {
+      const { unmount } = render(
+        <SellerBookingCard booking={makeBooking({ status, request_state: null })} />,
+        { wrapper: ToastProvider },
+      )
+      expect(screen.queryByText(/payment wasn't completed/)).not.toBeInTheDocument()
       unmount()
     }
   })

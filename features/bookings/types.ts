@@ -106,6 +106,8 @@ export interface SellerBookingListItem {
   amount_cents: number
   created_at: string
   request_state: SellerRequestState | null
+  /** The host accepted this request, but its payment was not completed. */
+  payment_incomplete: boolean
   respond_by: string | null
   can_cancel: boolean
   listing: {
