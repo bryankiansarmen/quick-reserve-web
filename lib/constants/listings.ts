@@ -20,6 +20,9 @@ export const SEARCH_DEFAULTS = {
   pageSize: 20,
 } as const satisfies { sort: ListingSort; page: number; pageSize: number }
 
+/** Cache tag for the homepage's listing data; expired after a listing is written. */
+export const HOMEPAGE_LISTINGS_TAG = 'homepage-listings'
+
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024 // 5MB
 export const ALLOWED_IMAGE_TYPES = [
   'image/jpeg',

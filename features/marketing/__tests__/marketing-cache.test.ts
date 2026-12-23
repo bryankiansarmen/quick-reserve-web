@@ -3,12 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 type CachedFn = (...args: unknown[]) => Promise<unknown>
 
 const cacheCalls = vi.hoisted(
-  () => [] as Array<{ fn: CachedFn; keyParts: string[]; options: { revalidate?: number } }>,
+  () => [] as Array<{ fn: CachedFn; keyParts: string[]; options: { revalidate?: number; tags?: string[] } }>,
 )
 
 // Pass-through: records how the wrapped functions were configured.
 vi.mock('next/cache', () => ({
-  unstable_cache: vi.fn((fn: CachedFn, keyParts: string[], options: { revalidate?: number }) => {
+  unstable_cache: vi.fn((fn: CachedFn, keyParts: string[], options: { revalidate?: number; tags?: string[] }) => {
     cacheCalls.push({ fn, keyParts, options })
     return fn
   }),
@@ -53,6 +53,7 @@ vi.mock('@/lib/supabase/public', () => ({
   })),
 }))
 
+import { HOMEPAGE_LISTINGS_TAG } from '@/lib/constants/listings'
 import { getFeaturedListings, getCategoryCounts } from '../queries'
 
 beforeEach(() => {
@@ -64,9 +65,11 @@ beforeEach(() => {
 })
 
 describe('homepage cache wiring', () => {
-  it('wraps both queries with a 60 second revalidate and distinct keys', () => {
+  it('wraps both queries with a 60 second revalidate, the shared tag and distinct keys', () => {
     expect(cacheCalls).toHaveLength(2)
-    for (const call of cacheCalls) expect(call.options).toEqual({ revalidate: 60 })
+    for (const call of cacheCalls) {
+      expect(call.options).toEqual({ revalidate: 60, tags: [HOMEPAGE_LISTINGS_TAG] })
+    }
     const keys = cacheCalls.map((c) => c.keyParts.join('/'))
     expect(new Set(keys).size).toBe(2)
   })

@@ -1,9 +1,10 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { dollarsToCents } from '@/lib/utils/currency'
+import { HOMEPAGE_LISTINGS_TAG } from '@/lib/constants/listings'
 import { listingSchema, getPublishValidationErrors } from './validation'
 
 export type ListingActionState = {
@@ -68,6 +69,7 @@ export async function createListingAction(
     return { generalError: insertError.message }
   }
 
+  updateTag(HOMEPAGE_LISTINGS_TAG)
   revalidatePath('/dashboard/listings')
   redirect('/dashboard/listings')
 }
@@ -113,6 +115,7 @@ export async function updateListingAction(
     return { generalError: updateError.message }
   }
 
+  updateTag(HOMEPAGE_LISTINGS_TAG)
   revalidatePath('/dashboard/listings')
   revalidatePath(`/dashboard/listings/${listingId}/edit`)
   redirect('/dashboard/listings')
@@ -181,6 +184,7 @@ export async function updateListingStatusAction(
     return { generalError: updateError.message }
   }
 
+  updateTag(HOMEPAGE_LISTINGS_TAG)
   revalidatePath('/dashboard/listings')
   revalidatePath(`/dashboard/listings/${listingId}/edit`)
   revalidatePath('/dashboard')

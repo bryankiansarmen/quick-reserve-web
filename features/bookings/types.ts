@@ -167,4 +167,5 @@ export type UpdateBookingErrorCode =
 export interface UpdateBookingErrorResponse {
   code: UpdateBookingErrorCode
   message: string
+  details?: Record<string, string[]>
 }

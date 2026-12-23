@@ -4,6 +4,7 @@ import { updateListingStatusAction } from '../actions'
 // Mock next/cache
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  updateTag: vi.fn(),
 }))
 
 // Mock next/navigation
