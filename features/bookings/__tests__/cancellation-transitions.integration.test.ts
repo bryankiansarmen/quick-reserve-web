@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
 /**
@@ -79,31 +80,6 @@ async function createSlot(
   return data as { id: string; start_time: string }
 }
 
-async function createBooking(
-  client: SupabaseClient,
-  booking: {
-    listing_id: string
-    buyer_id: string
-    slot_id: string
-    status?: 'pending' | 'confirmed' | 'cancelled' | 'completed'
-  },
-) {
-  const { data, error } = await client
-    .from('bookings')
-    .insert({
-      listing_id: booking.listing_id,
-      buyer_id: booking.buyer_id,
-      slot_id: booking.slot_id,
-      status: booking.status ?? 'pending',
-      stripe_payment_intent_id: `pi_test_canc_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      amount_cents: 5000,
-    })
-    .select('id, status')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string; status: string }
-}
-
 async function getBookingStatus(adminClient: SupabaseClient, bookingId: string) {
   const { data, error } = await adminClient
     .from('bookings')
@@ -147,7 +123,7 @@ describeIntegration('cancel_booking state transitions', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -166,22 +142,28 @@ describeIntegration('cancel_booking state transitions', () => {
 
     // The partial unique index excludes cancelled bookings, so the released
     // slot can be booked again.
-    const rebooking = await createBooking(buyerClient, {
-      listing_id: listing.id,
-      buyer_id: buyer.id,
-      slot_id: slot.id,
-    })
-    expect(rebooking.status).toBe('pending')
+    const { data: rebooking, error: rebookingError } = await buyerClient
+      .from('bookings')
+      .insert({
+        listing_id: listing.id,
+        buyer_id: buyer.id,
+        slot_id: slot.id,
+        amount_cents: 5000,
+      })
+      .select('status')
+      .single()
+    expect(rebookingError).toBeNull()
+    expect(rebooking!.status).toBe('pending')
   })
 
   it('a seller can cancel a booking on their own listing', async () => {
-    const { client: buyerClient, user: buyer } = await signUpUser('b2')
+    const { user: buyer } = await signUpUser('b2')
     const { client: sellerClient, user: seller } = await signUpUser('s2')
     createdUserIds.push(buyer.id, seller.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -207,7 +189,7 @@ describeIntegration('cancel_booking state transitions', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -228,7 +210,7 @@ describeIntegration('cancel_booking state transitions', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -248,10 +230,13 @@ describeIntegration('cancel_booking state transitions', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, -60 * 60 * 1000)
-    const booking = await createBooking(buyerClient, {
+    // Not pending: run_booking_lifecycle() cancels pending requests whose slot
+    // has started, and it can run at any moment.
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
+      status: 'confirmed',
     })
 
     const { error } = await buyerClient.rpc('cancel_booking', {
@@ -261,14 +246,14 @@ describeIntegration('cancel_booking state transitions', () => {
   })
 
   it('rejects a caller who is neither buyer nor seller (BKC03)', async () => {
-    const { client: buyerClient, user: buyer } = await signUpUser('b6')
+    const { user: buyer } = await signUpUser('b6')
     const { client: sellerClient, user: seller } = await signUpUser('s6')
     const { client: strangerClient, user: stranger } = await signUpUser('x6')
     createdUserIds.push(buyer.id, seller.id, stranger.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,

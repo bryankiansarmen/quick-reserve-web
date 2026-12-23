@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { getBuyerBookings } from '../queries'
 
@@ -89,30 +90,8 @@ async function createSlot(client: SupabaseClient, listingId: string, startTime?:
   return data as { id: string; start_time: string; end_time: string }
 }
 
-async function createBooking(
-  client: SupabaseClient,
-  booking: {
-    listing_id: string
-    buyer_id: string
-    slot_id: string
-    amount_cents?: number
-    status?: 'pending' | 'confirmed' | 'cancelled' | 'completed'
-  },
-) {
-  const { data, error } = await client
-    .from('bookings')
-    .insert({
-      listing_id: booking.listing_id,
-      buyer_id: booking.buyer_id,
-      slot_id: booking.slot_id,
-      status: booking.status ?? 'pending',
-      stripe_payment_intent_id: `pi_test_bb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      amount_cents: booking.amount_cents ?? 7500,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string }
+async function createBooking(booking: Parameters<typeof seedBooking>[0]) {
+  return seedBooking({ amount_cents: 7500, ...booking })
 }
 
 function futureTime(days: number, hours = 0): string {
@@ -146,7 +125,7 @@ describe('getBuyerBookings', () => {
   it('returns only the authenticated buyer\'s own bookings (RLS scoping)', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('scoping')
     const { client: buyer1Client, user: buyer1 } = await signUpBuyer('scoping-owner')
-    const { client: buyer2Client, user: buyer2 } = await signUpBuyer('scoping-other')
+    const { user: buyer2 } = await signUpBuyer('scoping-other')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
     const listing1 = await createListing(sellerClient, seller.id)
@@ -156,23 +135,23 @@ describe('getBuyerBookings', () => {
     const slot2 = await createSlot(sellerClient, listing1.id, futureTime(1, 3))
     const slot3 = await createSlot(sellerClient, listing2.id, futureTime(1, 0))
 
-    const ownBooking1 = await createBooking(buyer1Client, {
+    const ownBooking1 = await createBooking({
       listing_id: listing1.id,
       buyer_id: buyer1.id,
       slot_id: slot1.id,
     })
-    const ownBooking2 = await createBooking(buyer1Client, {
+    const ownBooking2 = await createBooking({
       listing_id: listing1.id,
       buyer_id: buyer1.id,
       slot_id: slot2.id,
     })
-    const otherBooking = await createBooking(buyer2Client, {
+    const otherBooking = await createBooking({
       listing_id: listing2.id,
       buyer_id: buyer2.id,
       slot_id: slot3.id,
     })
 
-    const result = await getBuyerBookings(buyer1Client)
+    const result = await getBuyerBookings(buyer1Client, buyer1.id)
 
     const allIds = [...result.upcoming, ...result.past].map((b) => b.id)
     expect(allIds).toHaveLength(2)
@@ -185,7 +164,7 @@ describe('getBuyerBookings', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('empty')
     createdUserIds.push(buyer.id)
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     expect(result.upcoming).toHaveLength(0)
     expect(result.past).toHaveLength(0)
@@ -194,25 +173,25 @@ describe('getBuyerBookings', () => {
   it('excludes another buyer\'s booking on the same listing (negative RLS)', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('neg-rls')
     const { client: buyer1Client, user: buyer1 } = await signUpBuyer('neg-rls-owner')
-    const { client: buyer2Client, user: buyer2 } = await signUpBuyer('neg-rls-other')
+    const { user: buyer2 } = await signUpBuyer('neg-rls-other')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot1 = await createSlot(sellerClient, listing.id, futureTime(1, 0))
     const slot2 = await createSlot(sellerClient, listing.id, futureTime(1, 3))
 
-    const buyer1Booking = await createBooking(buyer1Client, {
+    const buyer1Booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer1.id,
       slot_id: slot1.id,
     })
-    const buyer2Booking = await createBooking(buyer2Client, {
+    const buyer2Booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer2.id,
       slot_id: slot2.id,
     })
 
-    const result = await getBuyerBookings(buyer1Client)
+    const result = await getBuyerBookings(buyer1Client, buyer1.id)
 
     const allIds = [...result.upcoming, ...result.past].map((b) => b.id)
     expect(allIds).toContain(buyer1Booking.id)
@@ -228,32 +207,44 @@ describe('getBuyerBookings', () => {
 
     const futureSlot = await createSlot(sellerClient, listing.id, futureTime(1))
     const pastSlot = await createSlot(sellerClient, listing.id, pastTime(1))
+    // Started an hour ago and still running: past by start time, not by status.
+    const inProgressSlot = await createSlot(
+      sellerClient,
+      listing.id,
+      new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    )
     const futureCancelledSlot = await createSlot(sellerClient, listing.id, futureTime(2))
 
-    const upcomingBooking = await createBooking(buyerClient, {
+    const upcomingBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: futureSlot.id,
       status: 'pending',
     })
-    const pastBooking = await createBooking(buyerClient, {
+    const pastBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: pastSlot.id,
+      status: 'completed',
+    })
+    const inProgressBooking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: inProgressSlot.id,
       status: 'confirmed',
     })
-    const cancelledBooking = await createBooking(buyerClient, {
+    const cancelledBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: futureCancelledSlot.id,
       status: 'cancelled',
     })
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     expect(result.upcoming.map((b) => b.id)).toEqual([upcomingBooking.id])
     expect(result.past.map((b) => b.id).sort()).toEqual(
-      [pastBooking.id, cancelledBooking.id].sort(),
+      [pastBooking.id, inProgressBooking.id, cancelledBooking.id].sort(),
     )
   })
 
@@ -267,14 +258,14 @@ describe('getBuyerBookings', () => {
       location: 'Downtown',
     })
     const slot = await createSlot(sellerClient, listing.id, futureTime(1))
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
       amount_cents: 9900,
     })
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     const item = [...result.upcoming, ...result.past].find((b) => b.id === booking.id)
     expect(item).toBeDefined()
@@ -297,14 +288,14 @@ describe('getBuyerBookings', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, pastTime(1))
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
       status: 'completed',
     })
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     const item = result.past.find((b) => b.id === booking.id)
     expect(item).toBeDefined()
@@ -318,7 +309,7 @@ describe('getBuyerBookings', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, pastTime(1))
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -333,7 +324,7 @@ describe('getBuyerBookings', () => {
     })
     expect(reviewError).toBeNull()
 
-    const result = await getBuyerBookings(buyerClient)
+    const result = await getBuyerBookings(buyerClient, buyer.id)
 
     const item = result.past.find((b) => b.id === booking.id)
     expect(item).toBeDefined()

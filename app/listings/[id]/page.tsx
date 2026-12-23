@@ -9,6 +9,7 @@ import { SellerInfoCard } from '@/features/listings/components/SellerInfoCard'
 import { ListingCard } from '@/features/listings/components/ListingCard'
 import { CATEGORY_LABELS } from '@/lib/constants/categories'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
+import { JsonLd } from '@/components/seo/JsonLd'
 import { MapPin, Star } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -227,11 +228,7 @@ function StructuredData({
   }
 
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-      suppressHydrationWarning
-    />
+    <JsonLd data={structuredData} />
   )
 }
 

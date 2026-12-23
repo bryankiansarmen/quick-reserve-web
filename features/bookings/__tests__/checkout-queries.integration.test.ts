@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { getCheckoutBooking } from '../queries'
 
@@ -89,29 +90,12 @@ async function createSlot(client: SupabaseClient, listingId: string) {
   return data as { id: string; start_time: string; end_time: string }
 }
 
-async function createBooking(
-  client: SupabaseClient,
-  booking: {
-    listing_id: string
-    buyer_id: string
-    slot_id: string
-    amount_cents?: number
-  },
-) {
-  const { data, error } = await client
-    .from('bookings')
-    .insert({
-      listing_id: booking.listing_id,
-      buyer_id: booking.buyer_id,
-      slot_id: booking.slot_id,
-      status: 'pending',
-      stripe_payment_intent_id: `pi_test_co_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      amount_cents: booking.amount_cents ?? 7500,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string }
+async function createBooking(booking: Parameters<typeof seedBooking>[0]) {
+  return seedBooking({
+    amount_cents: 7500,
+    stripe_payment_intent_id: `pi_test_co_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+    ...booking,
+  })
 }
 
 const createdUserIds: string[] = []
@@ -137,21 +121,23 @@ describe('getCheckoutBooking', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
     })
 
-    const result = await getCheckoutBooking(buyerClient, booking.id)
+    const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result).not.toBeNull()
     expect(result!.booking.id).toBe(booking.id)
     expect(result!.booking.status).toBe('pending')
     expect(result!.booking.amount_cents).toBe(7500)
+    expect(result!.booking.confirmed_at).toBeNull()
     expect(result!.booking.stripe_payment_intent_id).toMatch(/^pi_test_co_/)
     expect(result!.listing.id).toBe(listing.id)
     expect(result!.listing.title).toBe(listing.title)
+    expect(result!.listing.booking_mode).toBe('instant')
     // First image from the array is selected for the summary
     expect(result!.listing.image).toBe('https://example.com/photo-1.jpg')
     expect(result!.slot.id).toBe(slot.id)
@@ -164,28 +150,45 @@ describe('getCheckoutBooking', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('missing')
     createdUserIds.push(buyer.id)
 
-    const result = await getCheckoutBooking(buyerClient, '00000000-0000-0000-0000-000000000000')
+    const result = await getCheckoutBooking(buyerClient, '00000000-0000-0000-0000-000000000000', buyer.id)
 
     expect(result).toBeNull()
   })
 
   it('returns null when a different buyer tries to access the booking (RLS)', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('rls-owner')
-    const { client: buyer1Client, user: buyer1 } = await signUpBuyer('rls-owner')
+    const { user: buyer1 } = await signUpBuyer('rls-owner')
     const { client: buyer2Client, user: buyer2 } = await signUpBuyer('rls-other')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyer1Client, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer1.id,
       slot_id: slot.id,
     })
 
-    const result = await getCheckoutBooking(buyer2Client, booking.id)
+    const result = await getCheckoutBooking(buyer2Client, booking.id, buyer2.id)
 
     expect(result).toBeNull()
+  })
+
+  it("returns null for the listing's seller, who can read the booking under RLS", async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('seller-view')
+    const { client: buyerClient, user: buyer } = await signUpBuyer('seller-view')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id)
+    const slot = await createSlot(sellerClient, listing.id)
+    const booking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+    })
+
+    expect(await getCheckoutBooking(sellerClient, booking.id, seller.id)).toBeNull()
+    expect(await getCheckoutBooking(buyerClient, booking.id, buyer.id)).not.toBeNull()
   })
 
   it('returns data for a confirmed booking (success page can render)', async () => {
@@ -196,24 +199,19 @@ describe('getCheckoutBooking', () => {
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
 
-    const { data: booking, error } = await buyerClient
-      .from('bookings')
-      .insert({
-        listing_id: listing.id,
-        buyer_id: buyer.id,
-        slot_id: slot.id,
-        status: 'confirmed',
-        stripe_payment_intent_id: `pi_test_co_conf_${Date.now()}`,
-        amount_cents: 7500,
-      })
-      .select('id')
-      .single()
-    if (error) throw new Error(`create confirmed booking failed: ${error.message}`)
+    const booking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'confirmed',
+      confirmed_at: new Date().toISOString(),
+    })
 
-    const result = await getCheckoutBooking(buyerClient, booking.id)
+    const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result).not.toBeNull()
     expect(result!.booking.status).toBe('confirmed')
+    expect(result!.booking.confirmed_at).toEqual(expect.any(String))
   })
 
   it('uses the first image only when multiple images exist', async () => {
@@ -225,13 +223,13 @@ describe('getCheckoutBooking', () => {
       images: ['https://example.com/first.jpg', 'https://example.com/second.jpg'],
     })
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
     })
 
-    const result = await getCheckoutBooking(buyerClient, booking.id)
+    const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result!.listing.image).toBe('https://example.com/first.jpg')
   })

@@ -69,7 +69,7 @@ export async function addSlotAction(
     })
 
   if (insertError) {
-    if (insertError.code === '23505' && insertError.message.includes('no_overlapping_slots')) {
+    if (insertError.code === '23P01') {
       const { data: conflicting } = await supabase
         .from('availability_slots')
         .select('start_time, end_time')

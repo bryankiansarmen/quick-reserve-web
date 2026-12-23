@@ -25,7 +25,7 @@ export async function notifyBookingCancelled(
   }
 
   try {
-    await fetch(`${baseUrl.replace(/\/+$/, '')}/notifications/booking-cancelled`, {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/notifications/booking-cancelled`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -34,6 +34,14 @@ export async function notifyBookingCancelled(
       body: JSON.stringify({ bookingId, cancelledBy }),
       signal: AbortSignal.timeout(5000),
     })
+
+    if (!response.ok) {
+      // Never log the token or any email address.
+      console.error(
+        '[notifyBookingCancelled] Webhook service rejected notification (non-fatal):',
+        { bookingId, status: response.status },
+      )
+    }
   } catch (error) {
     console.error(
       '[notifyBookingCancelled] Failed to notify webhook service (non-fatal):',

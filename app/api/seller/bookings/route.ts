@@ -62,7 +62,7 @@ export async function GET() {
       )
     }
 
-    const bookings: SellerBookingsList = await getSellerBookings(supabase)
+    const bookings: SellerBookingsList = await getSellerBookings(supabase, user.id)
 
     return NextResponse.json({ data: bookings }, { status: 200 })
   } catch (error) {

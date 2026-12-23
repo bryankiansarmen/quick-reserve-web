@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { redirect, notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getCheckoutBooking } from '@/features/bookings/queries'
+import { cancelledBookingMessage } from '@/features/bookings/cancelled-booking-message'
 import { BookingStatusPoller } from '@/features/bookings/components/BookingStatusPoller'
 import { Button } from '@/components/ui/Button'
 
@@ -25,7 +26,8 @@ export const metadata: Metadata = {
  * - `confirmed`/`completed`: the webhook already finalized the booking.
  * - `pending`: the webhook hasn't fired yet — a client poller refreshes this
  *   page until the booking is confirmed.
- * - `cancelled`: an edge case (booking was cancelled while paying).
+ * - `cancelled`: the booking was cancelled or its hold expired, possibly while
+ *   paying. The text depends on whether a payment was recorded.
  */
 export default async function SuccessPage({ params }: SuccessPageProps) {
   const { bookingId } = await params
@@ -39,7 +41,7 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
     redirect(`/login?redirectTo=${encodeURIComponent(`/checkout/${bookingId}/success`)}`)
   }
 
-  const checkout = await getCheckoutBooking(supabase, bookingId)
+  const checkout = await getCheckoutBooking(supabase, bookingId, user.id)
 
   if (!checkout) {
     notFound()
@@ -49,7 +51,7 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
     return (
       <StatusCard
         title="Booking cancelled"
-        body="This booking was cancelled before payment could be finalized."
+        body={cancelledBookingMessage(checkout.booking.confirmed_at)}
       />
     )
   }

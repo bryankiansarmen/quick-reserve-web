@@ -44,7 +44,7 @@ export default async function SellerBookingsPage() {
     redirect('/dashboard')
   }
 
-  const { pending, other } = await getSellerBookings(supabase)
+  const { pending, other } = await getSellerBookings(supabase, user.id)
 
   return (
     <div className="space-y-8">

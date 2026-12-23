@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getStripe } from '@/lib/stripe/server'
+import { cancelStripePaymentIntent } from '@/lib/stripe/cancel-payment-intent'
 import { createBookingSchema } from '@/features/bookings/validation'
 import {
   verifySlotAvailability,
@@ -108,7 +109,9 @@ export async function POST(request: NextRequest) {
         slot_start_time: slot.start_time,
         amount_cents: String(slot.listing_price_cents),
       },
-      automatic_payment_methods: { enabled: true },
+      // Cards (with Apple Pay and Google Pay) settle at once. Slower methods
+      // would outlast the 30-minute hold on an unpaid booking.
+      payment_method_types: ['card'],
     })
 
     const { data: booking, error: bookingError } = await createPendingBooking(
@@ -123,24 +126,18 @@ export async function POST(request: NextRequest) {
     )
 
     if (bookingError) {
-      if (paymentIntent.id) {
-        await stripe.paymentIntents
-          .cancel(paymentIntent.id)
-          .catch((cancelErr: unknown) => {
-            console.error(
-              '[POST /api/bookings] Failed to cancel orphaned Payment Intent:',
-              cancelErr,
-            )
-          })
-      }
+      await cancelStripePaymentIntent(null, paymentIntent.id)
 
-      if (bookingError.code === '23505') {
+      // 23505: slot already booked, possibly by this buyer's own unfinished
+      // checkout. 42501: the insert policy rejected a changed price, an
+      // unpublished listing, or a slot taken or started since lookup.
+      if (bookingError.code === '23505' || bookingError.code === '42501') {
         return NextResponse.json(
           {
             error: {
               code: 'SLOT_UNAVAILABLE',
               message:
-                'This slot was just booked by another user. Please choose a different time slot.',
+                'This slot is no longer available. If you already started booking it, finish paying from My Bookings.',
             } satisfies BookingErrorResponse,
           },
           { status: 409 },

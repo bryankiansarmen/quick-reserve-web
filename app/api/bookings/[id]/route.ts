@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { getStripe } from '@/lib/stripe/server'
+import { cancelStripePaymentIntent } from '@/lib/stripe/cancel-payment-intent'
 import { updateBookingSchema } from '@/features/bookings/validation'
 import { notifyBookingCancelled } from '@/features/bookings/notifications'
 import type {
@@ -96,6 +96,7 @@ export async function PATCH(
         `
         id,
         status,
+        stripe_payment_intent_id,
         listing:listings(
           booking_mode
         )
@@ -155,8 +156,10 @@ export async function PATCH(
 
       // RLS "sellers update booking status on own listings" denies the write
       // for a caller who is not the listing's seller (e.g. the booking's own
-      // buyer). Surface that as 403 rather than a misleading 500.
-      if (updateError?.code === '42501') {
+      // buyer). A row the policy hides comes back as zero rows (PGRST116), a
+      // disallowed new status as 42501. Surface both as 403 rather than a
+      // misleading 500.
+      if (updateError?.code === '42501' || updateError?.code === 'PGRST116') {
         return NextResponse.json(
           {
             error: {
@@ -177,6 +180,13 @@ export async function PATCH(
         },
         { status: 500 },
       )
+    }
+
+    // Release the buyer's authorization only once the decline is saved. A
+    // failure here is logged and ignored: the webhook service refunds a
+    // payment that lands on a cancelled booking.
+    if (action === 'decline') {
+      await cancelStripePaymentIntent(id, booking.stripe_payment_intent_id)
     }
 
     return NextResponse.json({ data: updated }, { status: 200 })
@@ -302,42 +312,4 @@ async function handleCancellation(
   await notifyBookingCancelled(id, result.cancelled_by)
 
   return NextResponse.json({ data: { id, status: 'cancelled' } }, { status: 200 })
-}
-
-/**
- * Best-effort Stripe Payment Intent cancellation for a `pending` booking whose
- * intent was created but never confirmed. Failures are logged, never thrown —
- * the DB transition has already committed and must not be rolled back.
- */
-async function cancelStripePaymentIntent(
-  bookingId: string,
-  paymentIntentId: string | null,
-): Promise<void> {
-  if (!paymentIntentId) return
-
-  const stripe = getStripe()
-  if (!stripe) {
-    console.warn(
-      '[PATCH /api/bookings/[id]] Stripe not configured — skipping Payment Intent cancellation.',
-      { bookingId },
-    )
-    return
-  }
-
-  try {
-    await stripe.paymentIntents.cancel(paymentIntentId)
-    console.log('[PATCH /api/bookings/[id]] Cancelled Stripe Payment Intent.', {
-      bookingId,
-      paymentIntentId,
-    })
-  } catch (error) {
-    console.error(
-      '[PATCH /api/bookings/[id]] Failed to cancel Stripe Payment Intent (non-fatal):',
-      {
-        bookingId,
-        paymentIntentId,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      },
-    )
-  }
 }

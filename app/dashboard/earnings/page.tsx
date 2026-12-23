@@ -45,7 +45,7 @@ export default async function SellerEarningsPage() {
     redirect('/dashboard')
   }
 
-  const { total_cents, bookings } = await getSellerEarnings(supabase)
+  const { total_cents, bookings } = await getSellerEarnings(supabase, user.id)
 
   return (
     <div className="space-y-8">

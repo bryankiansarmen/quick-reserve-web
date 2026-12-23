@@ -31,6 +31,7 @@ export async function verifySlotAvailability(
     .eq('id', slotId)
     .eq('listing_id', listingId)
     .eq('is_booked', false)
+    .gt('start_time', new Date().toISOString())
     .single()
 
   if (error || !data) return null
@@ -78,8 +79,10 @@ export async function createPendingBooking(
 /**
  * Fetch the checkout details for a booking owned by the current user.
  *
- * RLS enforces that a buyer can only read their own bookings, so a booking
- * belonging to another user resolves to null (clean 404 rather than a leak).
+ * RLS also lets a seller read bookings on their own listings, so the explicit
+ * `buyer_id` filter is what keeps a seller (or anyone else) from loading a
+ * buyer's checkout: such a booking resolves to null (clean 404 rather than a
+ * leak of the payment details).
  *
  * The result is denormalized into a flat CheckoutBooking shape for the
  * checkout page (order summary + payment intent binding).
@@ -87,6 +90,7 @@ export async function createPendingBooking(
 export async function getCheckoutBooking(
   supabase: SupabaseClient,
   bookingId: string,
+  userId: string,
 ): Promise<CheckoutBooking | null> {
   const { data, error } = await supabase
     .from('bookings')
@@ -97,6 +101,7 @@ export async function getCheckoutBooking(
       stripe_payment_intent_id,
       amount_cents,
       created_at,
+      confirmed_at,
       slot:availability_slots(
         id,
         start_time,
@@ -106,6 +111,7 @@ export async function getCheckoutBooking(
         id,
         title,
         images,
+        booking_mode,
         seller:profiles(
           full_name
         )
@@ -113,6 +119,7 @@ export async function getCheckoutBooking(
     `,
     )
     .eq('id', bookingId)
+    .eq('buyer_id', userId)
     .single()
 
   if (error || !data) return null
@@ -130,6 +137,7 @@ export async function getCheckoutBooking(
       stripe_payment_intent_id: data.stripe_payment_intent_id,
       amount_cents: data.amount_cents,
       created_at: data.created_at,
+      confirmed_at: data.confirmed_at,
     },
     listing: {
       id: listing.id,
@@ -137,6 +145,7 @@ export async function getCheckoutBooking(
       image: Array.isArray(listing.images) && listing.images.length > 0
         ? listing.images[0]
         : null,
+      booking_mode: listing.booking_mode,
     },
     slot: {
       id: slot.id,
@@ -152,9 +161,9 @@ export async function getCheckoutBooking(
 /**
  * Fetch every booking belonging to the authenticated buyer.
  *
- * RLS policy "buyers read own bookings" enforces `buyer_id = auth.uid()`
- * automatically on the session-scoped client, so no explicit filter is
- * needed — a booking owned by another user simply never appears here.
+ * RLS also lets a seller read bookings on their own listings, so a user who
+ * is both buyer and seller would see both sides here. The explicit
+ * `buyer_id` filter keeps this list to bookings the user made.
  *
  * Items are split into `upcoming` (slot start in the future and status not
  * `cancelled`/`completed`) and `past` (everything else) after a single
@@ -165,6 +174,7 @@ export async function getCheckoutBooking(
  */
 export async function getBuyerBookings(
   supabase: SupabaseClient,
+  userId: string,
 ): Promise<BuyerBookingsList> {
   const { data, error } = await supabase
     .from('bookings')
@@ -187,6 +197,7 @@ export async function getBuyerBookings(
       reviews(id)
     `,
     )
+    .eq('buyer_id', userId)
     .order('created_at', { ascending: false })
 
   if (error) {
@@ -260,10 +271,10 @@ export async function getBuyerBookings(
 /**
  * Fetch every booking across the authenticated seller's listings.
  *
- * RLS policy "sellers read bookings on own listings" enforces the scoping
- * automatically on the session-scoped client — bookings on listings the
- * caller does not own never appear here, so no explicit `seller_id` filter
- * is needed in app code.
+ * RLS also lets a buyer read their own bookings, so a user who is both
+ * buyer and seller would see both sides here. The inner-joined listing and
+ * the explicit `listing.seller_id` filter keep this to bookings on the
+ * user's own listings.
  *
  * Items are split into `pending` (status `pending` — the accept/decline
  * queue) and `other` (every other status) after a single round-trip,
@@ -274,6 +285,7 @@ export async function getBuyerBookings(
  */
 export async function getSellerBookings(
   supabase: SupabaseClient,
+  userId: string,
 ): Promise<SellerBookingsList> {
   const { data, error } = await supabase
     .from('bookings')
@@ -287,7 +299,7 @@ export async function getSellerBookings(
         start_time,
         end_time
       ),
-      listing:listings(
+      listing:listings!inner(
         id,
         title,
         location,
@@ -299,6 +311,7 @@ export async function getSellerBookings(
       )
     `,
     )
+    .eq('listing.seller_id', userId)
     .order('created_at', { ascending: false })
 
   if (error) {
@@ -369,10 +382,10 @@ export async function getSellerBookings(
  *
  * Only `confirmed` and `completed` bookings count toward earnings (a
  * `pending` booking hasn't been paid, and a `cancelled` one never will be).
- * RLS policy "sellers read bookings on own listings" enforces the scoping
- * automatically on the session-scoped client — bookings on listings the
- * caller does not own never appear here, so no explicit `seller_id` filter
- * is needed in app code.
+ * RLS also lets a buyer read their own bookings, so a user who is both
+ * buyer and seller would otherwise have purchases counted as earnings. The
+ * inner-joined listing and the explicit `listing.seller_id` filter keep this
+ * to bookings on the user's own listings.
  *
  * The `total_cents` sum is computed over exactly the same rows shown in the
  * returned list, so the headline number and the history always agree.
@@ -382,6 +395,7 @@ export async function getSellerBookings(
  */
 export async function getSellerEarnings(
   supabase: SupabaseClient,
+  userId: string,
 ): Promise<SellerEarnings> {
   const { data, error } = await supabase
     .from('bookings')
@@ -395,7 +409,7 @@ export async function getSellerEarnings(
         start_time,
         end_time
       ),
-      listing:listings(
+      listing:listings!inner(
         id,
         title,
         location,
@@ -406,6 +420,7 @@ export async function getSellerEarnings(
       )
     `,
     )
+    .eq('listing.seller_id', userId)
     .in('status', ['confirmed', 'completed'])
     .order('created_at', { ascending: false })
 

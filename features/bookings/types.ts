@@ -36,11 +36,13 @@ export interface CheckoutBooking {
     stripe_payment_intent_id: string | null
     amount_cents: number
     created_at: string
+    confirmed_at: string | null
   }
   listing: {
     id: string
     title: string
     image: string | null
+    booking_mode: 'instant' | 'request'
   }
   slot: {
     id: string

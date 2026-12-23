@@ -3,14 +3,7 @@
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
-
-/**
- * Validates that a redirect path is safe (relative, no double slashes)
- * Prevents open redirect vulnerabilities
- */
-function isValidRedirectPath(path: string): boolean {
-  return typeof path === 'string' && path.startsWith('/') && !path.includes('//')
-}
+import { safeRedirectPath } from '@/lib/utils/safe-redirect'
 
 /**
  * Gets the origin from request headers with fallback
@@ -26,7 +19,7 @@ export async function loginWithEmail(prevState: unknown, formData: FormData) {
   const email = formData.get('email') as string
   const password = formData.get('password') as string
   const rawRedirectTo = formData.get('redirectTo') as string
-  const redirectTo = (rawRedirectTo && isValidRedirectPath(rawRedirectTo)) ? rawRedirectTo : '/dashboard'
+  const redirectTo = safeRedirectPath(rawRedirectTo)
 
   if (!email || !password) {
     return { error: 'Email and password are required.' }
