@@ -1,9 +1,9 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import type { Tables } from '@/lib/supabase/database.types'
-import { narrowColumn } from '@/lib/supabase/narrow'
+import { narrowForDisplay } from '@/lib/supabase/narrow'
+import { BOOKING_MODES } from '@/lib/constants/listings'
 import {
-  BOOKING_MODES,
   LISTING_STATUSES,
   type ListingSearchParams,
   type ListingSearchResult,
@@ -37,7 +37,11 @@ export function toListingSearchResult(row: SearchRow): ListingSearchResult {
     images: row.images || [],
     avg_rating: Number(row.avg_rating ?? 0),
     review_count: Number(row.review_count ?? 0),
-    booking_mode: narrowColumn(BOOKING_MODES, row.booking_mode, 'listings.booking_mode'),
+    // The column is NOT NULL; a row without it keeps the old fallback.
+    booking_mode:
+      row.booking_mode == null
+        ? undefined
+        : narrowForDisplay(BOOKING_MODES, row.booking_mode, 'listings.booking_mode'),
   }
 }
 
@@ -295,8 +299,8 @@ export const getListingDetail = cache(async function getListingDetail(
     lat: listing.lat,
     lng: listing.lng,
     images: listing.images || [],
-    booking_mode: narrowColumn(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
-    status: narrowColumn(LISTING_STATUSES, listing.status, 'listings.status'),
+    booking_mode: narrowForDisplay(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
+    status: narrowForDisplay(LISTING_STATUSES, listing.status, 'listings.status'),
     created_at: listing.created_at,
     seller: {
       id: sellerData.id,

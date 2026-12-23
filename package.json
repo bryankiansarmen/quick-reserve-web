@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:types": "npx --yes supabase@3.8.0 gen types typescript --local > lib/supabase/database.types.ts",
+    "db:types": "node scripts/gen-db-types.mjs",
     "test": "vitest run --exclude '**/*.integration.test.*' --exclude '**/*.api.test.*'",
     "test:watch": "vitest --exclude '**/*.integration.test.*' --exclude '**/*.api.test.*'",
     "test:integration": "cross-env TEST_INTEGRATION=true vitest run --environment node integration.test",

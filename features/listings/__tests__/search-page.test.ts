@@ -57,6 +57,24 @@ beforeEach(() => {
 })
 
 describe('searchListings — mocked Supabase', () => {
+  it('passes an unknown booking_mode through and keeps the other rows', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockListingsData = [
+      { id: '1', title: 'A', price_cents: 1000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 2000, location: 'NY', images: [], booking_mode: 'hybrid', created_at: new Date().toISOString() },
+    ]
+    mockListingsCount = 2
+
+    const results = await searchListings({ sort: 'newest', page: 1 })
+
+    expect(results.data.map((l) => l.booking_mode)).toEqual(['instant', 'hybrid'])
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Unexpected column value'),
+      { column: 'listings.booking_mode', value: 'hybrid' },
+    )
+    errorSpy.mockRestore()
+  });
+
   it('returns paginated results with correct structure', async () => {
     mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() }]
     mockListingsCount = 1

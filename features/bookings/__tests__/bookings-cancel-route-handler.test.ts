@@ -193,6 +193,23 @@ describe('PATCH /api/bookings/[id] — cancel action (Task 4.4.1)', () => {
     expect(m.afterCallbacks).toHaveLength(0)
   })
 
+  it('logs an unreadable result as its own event, with the booking id only', async () => {
+    mockAuthUser({ id: 'buyer-1' })
+    setRpcResult({ unexpected: true })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await callPATCH({ action: 'cancel' })
+
+    expect(response.status).toBe(500)
+    const events = logged.mock.calls.map((call) => JSON.parse(String(call[0])))
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        event: 'booking_cancel_result_unreadable',
+        meta: { bookingId: BOOKING_ID },
+      }),
+    )
+  })
+
   it('logs a rejected notification and still cancels the Payment Intent', async () => {
     mockAuthUser({ id: 'buyer-1' })
     setRpcResult(PENDING_RESULT)

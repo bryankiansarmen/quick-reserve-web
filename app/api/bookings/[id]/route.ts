@@ -312,6 +312,9 @@ async function handleCancellation(
   const result = error || !data ? null : parseCancelResult(data)
 
   if (!result) {
+    // The booking is already cancelled when the result is unreadable; log it
+    // apart from a database error.
+    if (!error && data) logApiError('booking_cancel_result_unreadable', { bookingId: id })
     return dbErrorResponse('cancel', id, error)
   }
 

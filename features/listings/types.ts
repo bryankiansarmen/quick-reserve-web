@@ -1,3 +1,5 @@
+import type { BOOKING_MODES } from '@/lib/constants/listings'
+
 // Core domain types for listings and slots
 
 export interface AvailabilitySlot {
@@ -57,7 +59,6 @@ export interface PaginatedListingsResponse {
   }
 }
 
-export const BOOKING_MODES = ['instant', 'request'] as const
 export type BookingMode = (typeof BOOKING_MODES)[number]
 
 export const LISTING_STATUSES = ['draft', 'published', 'archived'] as const

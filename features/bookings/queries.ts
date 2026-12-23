@@ -1,13 +1,13 @@
 import type { SupabaseClient, PostgrestError } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
-import { narrowColumn } from '@/lib/supabase/narrow'
-import { BOOKING_MODES, LISTING_STATUSES, type BookingMode } from '@/features/listings/types'
+import { narrowForDisplay, narrowOrThrow } from '@/lib/supabase/narrow'
+import { BOOKING_MODES } from '@/lib/constants/listings'
+import { LISTING_STATUSES, type BookingMode } from '@/features/listings/types'
 import {
   BOOKING_STATUSES,
   CANCEL_REASONS,
   CAPTURE_METHODS,
   SELLER_EARNING_BOOKING_STATUSES,
-  type Booking,
   type CheckoutBooking,
   type BuyerBookingListItem,
   type BuyerBookingsList,
@@ -66,7 +66,9 @@ export async function verifySlotAvailability(
     listing_title: listing.title,
     seller_id: listing.seller_id,
     start_time: data.start_time,
-    booking_mode: narrowColumn(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
+    // Stripe is called next, so an unknown mode must stop here and not
+    // become an immediate charge.
+    booking_mode: narrowOrThrow(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
   }
 }
 
@@ -80,7 +82,7 @@ export async function createPendingBooking(
     amount_cents: number
     capture_method: 'automatic' | 'manual'
   }
-): Promise<{ data: Booking | null; error: PostgrestError | null }> {
+): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
   const { data, error } = await supabase
     .from('bookings')
     .insert({
@@ -92,15 +94,10 @@ export async function createPendingBooking(
       amount_cents: booking.amount_cents,
       capture_method: booking.capture_method,
     })
-    .select()
+    .select('id')
     .single()
 
-  return {
-    data: data
-      ? { ...data, status: narrowColumn(BOOKING_STATUSES, data.status, 'bookings.status') }
-      : null,
-    error,
-  }
+  return { data, error }
 }
 
 /**
@@ -170,19 +167,19 @@ export async function getCheckoutBooking(
   return {
     booking: {
       id: data.id,
-      status: narrowColumn(BOOKING_STATUSES, data.status, 'bookings.status'),
+      status: narrowForDisplay(BOOKING_STATUSES, data.status, 'bookings.status'),
       stripe_payment_intent_id: data.stripe_payment_intent_id,
       amount_cents: data.amount_cents,
       created_at: data.created_at,
       confirmed_at: data.confirmed_at,
-      capture_method: narrowColumn(CAPTURE_METHODS, data.capture_method, 'bookings.capture_method'),
+      capture_method: narrowForDisplay(CAPTURE_METHODS, data.capture_method, 'bookings.capture_method'),
       authorized_at: data.authorized_at,
       respond_by: data.respond_by,
       accepted_at: data.accepted_at,
       cancel_reason:
         data.cancel_reason === null
           ? null
-          : narrowColumn(CANCEL_REASONS, data.cancel_reason, 'bookings.cancel_reason'),
+          : narrowForDisplay(CANCEL_REASONS, data.cancel_reason, 'bookings.cancel_reason'),
     },
     listing: {
       id: listing.id,
@@ -190,8 +187,8 @@ export async function getCheckoutBooking(
       image: Array.isArray(listing.images) && listing.images.length > 0
         ? listing.images[0]
         : null,
-      booking_mode: narrowColumn(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
-      status: narrowColumn(LISTING_STATUSES, listing.status, 'listings.status'),
+      booking_mode: narrowForDisplay(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
+      status: narrowForDisplay(LISTING_STATUSES, listing.status, 'listings.status'),
     },
     slot: {
       id: slot.id,
@@ -273,10 +270,10 @@ export async function getBuyerBookings(
 
     const item: BuyerBookingListItem = {
       id: row.id,
-      status: narrowColumn(BOOKING_STATUSES, row.status, 'bookings.status'),
+      status: narrowForDisplay(BOOKING_STATUSES, row.status, 'bookings.status'),
       amount_cents: row.amount_cents,
       created_at: row.created_at,
-      capture_method: narrowColumn(CAPTURE_METHODS, row.capture_method, 'bookings.capture_method'),
+      capture_method: narrowForDisplay(CAPTURE_METHODS, row.capture_method, 'bookings.capture_method'),
       authorized_at: row.authorized_at,
       respond_by: row.respond_by,
       accepted_at: row.accepted_at,
@@ -427,7 +424,7 @@ export async function getSellerBookings(
 
     const item: SellerBookingListItem = {
       id: row.id,
-      status: narrowColumn(BOOKING_STATUSES, row.status, 'bookings.status'),
+      status: narrowForDisplay(BOOKING_STATUSES, row.status, 'bookings.status'),
       amount_cents: row.amount_cents,
       created_at: row.created_at,
       request_state: sellerRequestState(row),
@@ -543,7 +540,7 @@ export async function getSellerEarnings(
 
     bookings.push({
       id: row.id,
-      status: narrowColumn(SELLER_EARNING_BOOKING_STATUSES, row.status, 'bookings.status'),
+      status: narrowForDisplay(SELLER_EARNING_BOOKING_STATUSES, row.status, 'bookings.status'),
       amount_cents: row.amount_cents,
       created_at: row.created_at,
       listing: {
