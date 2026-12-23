@@ -4,9 +4,12 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/components/ui/Toast'
+import type { BookingStatus, UpdateBookingErrorResponse } from '../types'
 
 interface CancelBookingButtonProps {
   bookingId: string
+  /** The status shown to the user, so the server can refuse if it changed. */
+  status: BookingStatus
 }
 
 /**
@@ -16,9 +19,13 @@ interface CancelBookingButtonProps {
  *
  * Thin client island — asks for confirmation via the shared ConfirmDialog,
  * then calls PATCH /api/bookings/[id] with action `cancel` and refreshes the
- * route so the server components re-render with the booking cancelled.
+ * route so the server components re-render with the booking cancelled. The
+ * route is refreshed after an error too, since the booking may have changed;
+ * the error message stays visible. A changed status is also shown as a toast,
+ * because the seller page then moves the booking to its other list, which
+ * remounts this button and drops the inline message.
  */
-export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
+export function CancelBookingButton({ bookingId, status }: CancelBookingButtonProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -32,15 +39,18 @@ export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
         const response = await fetch(`/api/bookings/${bookingId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'cancel' }),
+          body: JSON.stringify({ action: 'cancel', expected_status: status }),
         })
 
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as
-            | { error?: { message?: string } }
+            | { error?: Partial<UpdateBookingErrorResponse> }
             | null
-          setErrorMessage(body?.error?.message ?? 'Something went wrong. Please try again.')
+          const message = body?.error?.message ?? 'Something went wrong. Please try again.'
+          setErrorMessage(message)
           setConfirmOpen(false)
+          if (body?.error?.code === 'STATUS_CHANGED') show(message, 'info')
+          router.refresh()
           return
         }
 
@@ -50,6 +60,7 @@ export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
       } catch {
         setErrorMessage('Something went wrong. Please try again.')
         setConfirmOpen(false)
+        router.refresh()
       }
     })
   }
@@ -67,7 +78,12 @@ export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
       <ConfirmDialog
         isOpen={confirmOpen}
         title="Cancel this booking?"
-        message="Are you sure you want to cancel? The time slot will be released and made available to other guests."
+        message={
+          'Are you sure you want to cancel? The time slot will be released and made available to other guests.' +
+          (status === 'confirmed'
+            ? ' There is no automatic refund for a confirmed booking.'
+            : '')
+        }
         confirmLabel={isPending ? 'Cancelling…' : 'Yes, cancel booking'}
         cancelLabel="Keep booking"
         loading={isPending}

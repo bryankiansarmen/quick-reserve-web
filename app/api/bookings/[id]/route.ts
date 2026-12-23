@@ -30,7 +30,8 @@ import type {
  * runs best-effort downstream work that must never fail the request: cancels
  * the Stripe Payment Intent for `pending` bookings, defers refunds for
  * `confirmed` ones (beyond MVP), and notifies the webhook service to email
- * both parties.
+ * both parties. The optional `expected_status` is the status the caller saw:
+ * a booking seen as `pending` that is now `confirmed` is not cancelled (409).
  */
 export async function PATCH(
   request: NextRequest,
@@ -85,17 +86,17 @@ export async function PATCH(
       )
     }
 
-    const { action } = validation.data as { action: UpdateBookingAction }
+    const update = validation.data
 
     const { id } = await params
 
-    switch (action) {
+    switch (update.action) {
       case 'accept':
         return await handleAcceptance(supabase, id)
       case 'decline':
         return await handleDecline(supabase, id)
       case 'cancel':
-        return await handleCancellation(supabase, id)
+        return await handleCancellation(supabase, id, update.expected_status)
     }
   } catch (error) {
     console.error('[PATCH /api/bookings/[id]] Unexpected error:', {
@@ -142,6 +143,7 @@ const DB_ERRORS: Record<string, { code: UpdateBookingErrorCode; status: number }
   BKC04: { code: 'INVALID_ACTION', status: 400 },
   BKC05: { code: 'INVALID_ACTION', status: 400 },
   BKC06: { code: 'HOLD_EXPIRED', status: 409 },
+  BKC07: { code: 'STATUS_CHANGED', status: 409 },
 }
 
 /** What to tell the caller for each SQLSTATE; `default` covers any other error. */
@@ -173,6 +175,8 @@ const DB_ERROR_MESSAGES: Record<
     BKC03: 'Only the buyer or the listing owner can cancel this booking.',
     BKC04: 'This booking can no longer be cancelled.',
     BKC05: 'This booking can no longer be cancelled because the slot has already started.',
+    BKC07:
+      'This booking was just confirmed and the card was charged. If you still want to cancel, cancel it again. There is no automatic refund.',
     default: 'An error occurred while cancelling the booking. Please try again.',
   },
 }
@@ -284,14 +288,17 @@ async function handleDecline(
  * authorization (buyer or listing seller) and the business rules (pending/
  * confirmed only, slot not started) inside a single transaction that also
  * releases the slot — RLS alone cannot express this atomically for a Buyer,
- * who has no UPDATE grant on availability_slots.
+ * who has no UPDATE grant on availability_slots. It also compares the booking
+ * with `expectedStatus`, so a payment that just landed is not cancelled unseen.
  */
 async function handleCancellation(
   supabase: SupabaseServerClient,
   id: string,
+  expectedStatus: 'pending' | 'confirmed' | undefined,
 ): Promise<NextResponse> {
   const { data, error } = await supabase.rpc('cancel_booking', {
     p_booking_id: id,
+    p_expected_status: expectedStatus ?? null,
   })
 
   if (error || !data) {

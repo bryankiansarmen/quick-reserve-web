@@ -1,9 +1,14 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '@/components/ui/Toast'
 import { BookingCard } from '../components/BookingCard'
 import { formatDateTime } from '@/lib/utils/time'
 import type { BuyerBookingListItem } from '../types'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 
 function makeBooking(
   overrides: Partial<BuyerBookingListItem> = {},
@@ -174,5 +179,30 @@ describe('BookingCard Component', () => {
     expect(
       screen.queryByRole('button', { name: 'Leave review' }),
     ).not.toBeInTheDocument()
+  })
+  it('keeps the inline cancel error when the refreshed booking is confirmed', async () => {
+    const user = userEvent.setup()
+    const message = 'This booking was just confirmed and the card was charged.'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: { code: 'STATUS_CHANGED', message } }),
+      }),
+    )
+
+    const { rerender } = render(<BookingCard booking={makeBooking({ respond_by: '2026-08-10T07:00:00Z' })} />, { wrapper: ToastProvider })
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+
+    rerender(<BookingCard booking={makeBooking({ status: 'confirmed' })} />)
+
+    expect(screen.getByText('Confirmed')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('There is no automatic refund')
+
+    vi.unstubAllGlobals()
   })
 })

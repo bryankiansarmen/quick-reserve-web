@@ -84,6 +84,7 @@ describe('PATCH /api/bookings/[id] — cancel action (Task 4.4.1)', () => {
     expect(body).toEqual({ data: { id: BOOKING_ID, status: 'cancelled' } })
     expect(m.mockRpc).toHaveBeenCalledWith('cancel_booking', {
       p_booking_id: BOOKING_ID,
+      p_expected_status: null,
     })
     expect(m.mockCancelPaymentIntent).toHaveBeenCalledWith('pi_test_123')
     expect(m.mockNotifyBookingCancelled).toHaveBeenCalledWith(BOOKING_ID, 'buyer')
@@ -138,6 +139,48 @@ describe('PATCH /api/bookings/[id] — cancel action (Task 4.4.1)', () => {
     const response = await callPATCH({ action: 'cancel' })
 
     expect(response.status).toBe(200)
+  })
+
+  it.each(['pending', 'confirmed'])(
+    'passes the expected status %s to the database function',
+    async (expected_status) => {
+      mockAuthUser({ id: 'buyer-1' })
+      setRpcResult(PENDING_RESULT)
+
+      const response = await callPATCH({ action: 'cancel', expected_status })
+
+      expect(response.status).toBe(200)
+      expect(m.mockRpc).toHaveBeenCalledWith('cancel_booking', {
+        p_booking_id: BOOKING_ID,
+        p_expected_status: expected_status,
+      })
+    },
+  )
+
+  it('returns 400 for an unknown expected status, without cancelling', async () => {
+    mockAuthUser({ id: 'buyer-1' })
+
+    const response = await callPATCH({ action: 'cancel', expected_status: 'completed' })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error.code).toBe('VALIDATION_ERROR')
+    expect(m.mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 STATUS_CHANGED when the booking was confirmed meanwhile (BKC07)', async () => {
+    mockAuthUser({ id: 'buyer-1' })
+    setRpcResult(null, { code: 'BKC07', message: 'booking_status_changed' })
+
+    const response = await callPATCH({ action: 'cancel', expected_status: 'pending' })
+
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toEqual({
+      code: 'STATUS_CHANGED',
+      message:
+        'This booking was just confirmed and the card was charged. If you still want to cancel, cancel it again. There is no automatic refund.',
+    })
+    expect(m.mockCancelPaymentIntent).not.toHaveBeenCalled()
+    expect(m.mockNotifyBookingCancelled).not.toHaveBeenCalled()
   })
 
   it('returns 404 NOT_FOUND when the booking does not exist (BKC02)', async () => {

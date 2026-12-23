@@ -162,6 +162,7 @@ export type UpdateBookingErrorCode =
   | 'VALIDATION_ERROR'
   | 'INVALID_ACTION'
   | 'HOLD_EXPIRED'
+  | 'STATUS_CHANGED'
   | 'PAYMENT_FAILED'
   | 'INTERNAL_ERROR'
 

@@ -115,7 +115,9 @@ export function SellerBookingCard({ booking }: SellerBookingCardProps) {
                 />
               </div>
             )}
-            {booking.can_cancel && <CancelBookingButton bookingId={booking.id} />}
+            {booking.can_cancel && (
+              <CancelBookingButton bookingId={booking.id} status={status} />
+            )}
           </div>
         </div>
       </div>

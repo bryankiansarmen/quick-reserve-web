@@ -296,6 +296,96 @@ describe('cancel_booking', () => {
     expect(data).toMatchObject({ cancelled_by: 'buyer' })
     expect((await readBooking(id)).cancel_reason).toBe('buyer_cancelled')
   })
+
+  describe('with the status the caller saw', () => {
+    async function givenConfirmedBooking() {
+      const { id } = await givenHeldRequest({ status: 'confirmed', accepted_at: at(-1) })
+      const { slot_id: slotId } = await readBooking(id)
+      const { error } = await admin
+        .from('availability_slots')
+        .update({ is_booked: true })
+        .eq('id', slotId)
+      if (error) throw new Error(`booking the slot failed: ${error.message}`)
+      return { id, slotId: slotId as string }
+    }
+
+    async function readSlot(id: string) {
+      const { data, error } = await admin
+        .from('availability_slots')
+        .select('*')
+        .eq('id', id)
+        .single()
+      if (error) throw new Error(`readSlot failed: ${error.message}`)
+      return data
+    }
+
+    function cancel(client: SupabaseClient, id: string, expected: string | null) {
+      return client.rpc('cancel_booking', { p_booking_id: id, p_expected_status: expected })
+    }
+
+    it.each(['buyer', 'seller'] as const)(
+      'refuses the %s who saw pending once the booking is confirmed (BKC07)',
+      async (role) => {
+        const { id, slotId } = await givenConfirmedBooking()
+        const before = { booking: await readBooking(id), slot: await readSlot(slotId) }
+
+        const { error } = await cancel((role === 'buyer' ? buyer : seller).client, id, 'pending')
+
+        expect(error?.code).toBe('BKC07')
+        expect({ booking: await readBooking(id), slot: await readSlot(slotId) }).toEqual(before)
+      },
+    )
+
+    it.each(['confirmed', null])(
+      'cancels a confirmed booking and frees its slot when told %s',
+      async (expected) => {
+        const { id, slotId } = await givenConfirmedBooking()
+
+        const { data, error } = await cancel(buyer.client, id, expected)
+
+        expect(error).toBeNull()
+        expect(data).toMatchObject({ previous_status: 'confirmed', cancelled_by: 'buyer' })
+        expect((await readBooking(id)).status).toBe('cancelled')
+        expect((await readSlot(slotId)).is_booked).toBe(false)
+      },
+    )
+
+    it('cancels a pending booking when told pending', async () => {
+      const { id } = await givenHeldRequest()
+
+      const { data, error } = await cancel(buyer.client, id, 'pending')
+
+      expect(error).toBeNull()
+      expect(data).toMatchObject({ previous_status: 'pending' })
+    })
+
+    // A second overload would make the call without a status ambiguous (PGRST203).
+    it('can still be called without a status, so only one function exists', async () => {
+      const { id } = await givenConfirmedBooking()
+
+      const { data, error } = await decide(buyer.client, 'cancel_booking', id)
+
+      expect(error).toBeNull()
+      expect(data).toMatchObject({ previous_status: 'confirmed' })
+    })
+
+    it('refuses a stranger before comparing statuses (BKC03)', async () => {
+      const { id } = await givenConfirmedBooking()
+
+      const { error } = await cancel(otherSeller.client, id, 'pending')
+
+      expect(error?.code).toBe('BKC03')
+    })
+
+    it('refuses a signed-out caller', async () => {
+      const { id } = await givenConfirmedBooking()
+
+      const { error } = await cancel(anonClient(), id, 'confirmed')
+
+      expect(error?.code).toBe('42501')
+      expect((await readBooking(id)).status).toBe('confirmed')
+    })
+  })
 })
 
 describe('races', () => {

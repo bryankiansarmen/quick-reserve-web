@@ -162,4 +162,29 @@ describe('SellerBookingCard Component', () => {
 
     vi.unstubAllGlobals()
   })
+  it('keeps the inline cancel error when the refreshed booking is confirmed', async () => {
+    const user = userEvent.setup()
+    const message = 'This booking was just confirmed and the card was charged.'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: { code: 'STATUS_CHANGED', message } }),
+      }),
+    )
+
+    const { rerender } = render(<SellerBookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+
+    rerender(<SellerBookingCard booking={makeBooking({ status: 'confirmed' })} />)
+
+    expect(screen.getByText('Confirmed')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('There is no automatic refund')
+
+    vi.unstubAllGlobals()
+  })
 })

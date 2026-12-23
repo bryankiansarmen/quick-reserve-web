@@ -109,7 +109,9 @@ export function BookingCard({ booking }: BookingCardProps) {
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {cta}
-              {booking.can_cancel && <CancelBookingButton bookingId={booking.id} />}
+              {booking.can_cancel && (
+                <CancelBookingButton bookingId={booking.id} status={status} />
+              )}
               {status === 'completed' && !booking.has_review && (
                 <ReviewButton bookingId={booking.id} listingTitle={listing.title} />
               )}

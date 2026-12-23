@@ -4,7 +4,8 @@
 --   - accept_booking() and decline_booking() are called by the listing's seller
 --     on a request that has a card hold.
 --   - cancel_booking() also records who cancelled, in cancel_reason, and only
---     signed-in users may call it.
+--     signed-in users may call it. It takes the status the caller saw, and
+--     refuses with BKC07 when a booking seen as pending is now confirmed.
 --   - Signed-in users can no longer update bookings directly, so a booking is
 --     only ever confirmed by confirm_booking(), once it is paid.
 --   - A card hold can no longer be recorded without its respond_by deadline.
@@ -133,11 +134,23 @@ begin
 end;
 $$;
 
--- Same function as in 20260801000000, plus cancel_reason and an empty
--- search_path. A caller who is both buyer and seller counts as the buyer.
+-- Same function as in 20260801000000, plus cancel_reason, an empty search_path
+-- and p_expected_status, the status the caller saw. Raises:
+--   BKC01  the caller is not signed in
+--   BKC02  no such booking
+--   BKC03  the caller is neither the buyer nor the listing's seller
+--   BKC04  the booking is not pending or confirmed
+--   BKC05  the slot has started
+--   BKC07  the caller saw a pending booking, but it is confirmed: it is paid,
+--          and cancelling it refunds nothing, so the caller must decide again
+-- Without p_expected_status that last check is skipped. The one-argument
+-- version is dropped, because a call without a status would match both.
+-- A caller who is both buyer and seller counts as the buyer.
 -- An accepted request can still be cancelled: if its charge lands afterwards,
 -- confirm_booking() returns 'cancelled_before_payment' and it is refunded.
-create or replace function public.cancel_booking(p_booking_id uuid)
+drop function public.cancel_booking(uuid);
+
+create function public.cancel_booking(p_booking_id uuid, p_expected_status text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -182,6 +195,10 @@ begin
     raise exception 'cancellation_window_closed' using errcode = 'BKC05';
   end if;
 
+  if p_expected_status = 'pending' and v_booking.status = 'confirmed' then
+    raise exception 'booking_status_changed' using errcode = 'BKC07';
+  end if;
+
   update public.bookings
   set status = 'cancelled',
       cancel_reason = case when v_caller = v_booking.buyer_id
@@ -205,5 +222,5 @@ revoke execute on function public.accept_booking(uuid) from public, anon;
 grant execute on function public.accept_booking(uuid) to authenticated;
 revoke execute on function public.decline_booking(uuid) from public, anon;
 grant execute on function public.decline_booking(uuid) to authenticated;
-revoke execute on function public.cancel_booking(uuid) from public, anon;
-grant execute on function public.cancel_booking(uuid) to authenticated;
+revoke execute on function public.cancel_booking(uuid, text) from public, anon;
+grant execute on function public.cancel_booking(uuid, text) to authenticated;
