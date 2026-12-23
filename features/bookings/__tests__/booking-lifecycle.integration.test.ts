@@ -217,6 +217,69 @@ describe('confirm_booking', () => {
   })
 })
 
+describe('confirm_booking once the slot has started', () => {
+  const ended = { slotStart: minutesFromNow(-180), slotEnd: minutesFromNow(-60) }
+
+  // The cron job can act on these fixtures between two steps of a test. It runs
+  // every five minutes, so it cannot also hit the retry, while a real defect
+  // fails both attempts.
+  const cronCanInterfere = { retry: 1 }
+
+  // If cron cancels this booking first, every expectation still holds.
+  it('refuses a payment that arrives after the slot has ended', async () => {
+    const { id, paymentIntentId } = await givenBooking(ended)
+    const refused = { outcome: 'cancelled_before_payment', booking_id: id }
+
+    expect(await confirm(paymentIntentId)).toEqual(refused)
+    expect(await confirm(paymentIntentId)).toEqual(refused)
+
+    expect(await readBooking(id)).toMatchObject({
+      status: 'cancelled',
+      confirmed_at: null,
+      slotBooked: false,
+    })
+  })
+
+  it(
+    'confirms a pending booking while its slot is in progress',
+    cronCanInterfere,
+    async () => {
+      const { id, paymentIntentId } = await givenBooking({
+        slotStart: minutesFromNow(-60),
+        slotEnd: minutesFromNow(60),
+      })
+
+      expect(await confirm(paymentIntentId)).toEqual({
+        outcome: 'confirmed',
+        booking_id: id,
+      })
+
+      expect(await readBooking(id)).toMatchObject({
+        status: 'confirmed',
+        slotBooked: true,
+      })
+    },
+  )
+
+  it(
+    'keeps a confirmed booking without confirmed_at after its slot has ended',
+    cronCanInterfere,
+    async () => {
+      const { id, paymentIntentId } = await givenBooking({
+        ...ended,
+        status: 'confirmed',
+      })
+
+      expect(await confirm(paymentIntentId)).toEqual({
+        outcome: 'already_confirmed',
+        booking_id: id,
+      })
+
+      expect((await readBooking(id)).status).toBe('confirmed')
+    },
+  )
+})
+
 describe('confirm_booking under concurrency', () => {
   it('confirms exactly once when the same event arrives in parallel', async () => {
     const { id, paymentIntentId } = await givenBooking()
@@ -292,13 +355,16 @@ describe('run_booking_lifecycle: pending bookings', () => {
     expect((await readBooking(id)).status).toBe('pending')
   })
 
-  it('cancels a request once its slot has started', async () => {
-    const { id } = await givenBooking({ slotStart: minutesFromNow(-1) })
+  it.each(['instant', 'request'] as const)(
+    'cancels a new %s booking once its slot has started',
+    async (mode) => {
+      const { id } = await givenBooking({ mode, slotStart: minutesFromNow(-1) })
 
-    await runLifecycle()
+      await runLifecycle()
 
-    expect((await readBooking(id)).status).toBe('cancelled')
-  })
+      expect((await readBooking(id)).status).toBe('cancelled')
+    },
+  )
 })
 
 describe('run_booking_lifecycle: confirmed bookings', () => {
