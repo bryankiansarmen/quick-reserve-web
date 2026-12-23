@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getStripe } from '@/lib/stripe/server'
+import { cancelStripePaymentIntent } from '@/lib/stripe/cancel-payment-intent'
 import { createBookingSchema } from '@/features/bookings/validation'
 import {
   verifySlotAvailability,
@@ -123,18 +124,11 @@ export async function POST(request: NextRequest) {
     )
 
     if (bookingError) {
-      if (paymentIntent.id) {
-        await stripe.paymentIntents
-          .cancel(paymentIntent.id)
-          .catch((cancelErr: unknown) => {
-            console.error(
-              '[POST /api/bookings] Failed to cancel orphaned Payment Intent:',
-              cancelErr,
-            )
-          })
-      }
+      await cancelStripePaymentIntent(null, paymentIntent.id)
 
-      if (bookingError.code === '23505') {
+      // 23505: slot already booked. 42501: the insert policy rejected a changed
+      // price, an unpublished listing, or a slot taken or started since lookup.
+      if (bookingError.code === '23505' || bookingError.code === '42501') {
         return NextResponse.json(
           {
             error: {
