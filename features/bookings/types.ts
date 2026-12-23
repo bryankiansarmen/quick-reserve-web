@@ -53,6 +53,8 @@ export interface CheckoutBooking {
     title: string
     image: string | null
     booking_mode: 'instant' | 'request'
+    /** A buyer can read the listing of their booking even once it is unpublished. */
+    status: 'draft' | 'published' | 'archived'
   }
   slot: {
     id: string

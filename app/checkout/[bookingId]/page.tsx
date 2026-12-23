@@ -26,8 +26,8 @@ export const metadata: Metadata = {
  *
  * Flow:
  * 1. Require auth (redirect to login with a redirect-back param).
- * 2. Fetch the booking; RLS scopes reads to the owning buyer, so another
- *    user's booking id resolves to null → 404.
+ * 2. Fetch the booking for the signed-in buyer (getCheckoutBooking filters on
+ *    buyer_id), so another user's booking id resolves to null → 404.
  * 3. Gate on booking state: a paid booking or a recorded card hold redirects to
  *    the success page; a cancelled booking shows the unavailable state.
  * 4. Retrieve the Payment Intent server-side to obtain the client_secret
@@ -102,7 +102,9 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <BackButton
           label="Back to Listing"
-          fallbackHref={`/listings/${listing.id}`}
+          fallbackHref={
+            listing.status === 'published' ? `/listings/${listing.id}` : '/dashboard/bookings'
+          }
           confirmMessage="Are you sure you want to leave checkout? Your booking will not be completed."
           confirmTitle="Leave checkout?"
         />

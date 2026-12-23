@@ -89,6 +89,10 @@ export async function createPendingBooking(
  * buyer's checkout: such a booking resolves to null (clean 404 rather than a
  * leak of the payment details).
  *
+ * The listing and slot resolve even when the listing is no longer published
+ * (the "buyers read booked listings" and "buyers read booked slots" policies),
+ * so the result carries the listing's status for the pages to act on.
+ *
  * The result is denormalized into a flat CheckoutBooking shape for the
  * checkout page (order summary + payment intent binding).
  */
@@ -122,6 +126,7 @@ export async function getCheckoutBooking(
         title,
         images,
         booking_mode,
+        status,
         seller:profiles(
           full_name
         )
@@ -161,6 +166,7 @@ export async function getCheckoutBooking(
         ? listing.images[0]
         : null,
       booking_mode: listing.booking_mode,
+      status: listing.status,
     },
     slot: {
       id: slot.id,

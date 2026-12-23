@@ -28,6 +28,11 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }))
 vi.mock('@/lib/stripe/server', () => ({ getStripe: m.getStripe }))
+vi.mock('@/components/ui/BackButton', () => ({
+  BackButton: ({ fallbackHref }: { fallbackHref: string }) => (
+    <div data-testid="back-button" data-fallback={fallbackHref} />
+  ),
+}))
 vi.mock('@/features/bookings/queries', () => ({ getCheckoutBooking: m.getCheckoutBooking }))
 vi.mock('@/features/bookings/components/CheckoutPageClient', () => ({
   CheckoutPageClient: ({ captureMethod }: { captureMethod: string }) => (
@@ -49,6 +54,7 @@ const HELD = {
 function mockCheckout(
   booking: Partial<CheckoutBooking['booking']>,
   booking_mode: CheckoutBooking['listing']['booking_mode'] = 'instant',
+  listingStatus: CheckoutBooking['listing']['status'] = 'published',
 ) {
   const checkout: CheckoutBooking = {
     booking: {
@@ -65,7 +71,7 @@ function mockCheckout(
       cancel_reason: null,
       ...booking,
     },
-    listing: { id: 'listing-1', title: 'Court', image: null, booking_mode },
+    listing: { id: 'listing-1', title: 'Court', image: null, booking_mode, status: listingStatus },
     slot: { id: 'slot-1', start_time: '2099-01-01T10:00:00Z', end_time: '2099-01-01T12:00:00Z' },
     seller: { full_name: 'Sam Seller' },
   }
@@ -247,5 +253,36 @@ describe('success page for a pending request', () => {
     expect(poller()).toBeInTheDocument()
     expect(consoleError).toHaveBeenCalledOnce()
     consoleError.mockRestore()
+  })
+})
+
+describe('pages for a booking whose listing is no longer published', () => {
+  it('checkout sends the back button to the buyer\'s bookings', async () => {
+    mockCheckout({}, 'instant', 'archived')
+    render(await openCheckout())
+    expect(screen.getByTestId('back-button')).toHaveAttribute('data-fallback', '/dashboard/bookings')
+  })
+
+  it('checkout still sends the back button to a published listing', async () => {
+    mockCheckout({}, 'instant', 'published')
+    render(await openCheckout())
+    expect(screen.getByTestId('back-button')).toHaveAttribute('data-fallback', '/listings/listing-1')
+  })
+
+  it('success page has no link to the listing', async () => {
+    mockCheckout({ status: 'confirmed', confirmed_at: '2099-01-01T09:05:00Z' }, 'instant', 'draft')
+    render(await openSuccess())
+    expect(screen.getByText('Booking confirmed!')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Back to Listing' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View My Bookings' })).toBeInTheDocument()
+  })
+
+  it('success page links to a published listing', async () => {
+    mockCheckout({ status: 'confirmed', confirmed_at: '2099-01-01T09:05:00Z' }, 'instant', 'published')
+    render(await openSuccess())
+    expect(screen.getByRole('link', { name: 'Back to Listing' })).toHaveAttribute(
+      'href',
+      '/listings/listing-1',
+    )
   })
 })
