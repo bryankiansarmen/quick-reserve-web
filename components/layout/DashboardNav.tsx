@@ -15,13 +15,15 @@ import { isActivePath } from './NavLinks'
 interface DashboardNavItem {
   href: string
   label: string
+  /** Shorter label for the mobile tab bar, where space is tight. */
+  shortLabel?: string
   icon: LucideIcon
   exact?: boolean
 }
 
 const BUYER_ITEMS: DashboardNavItem[] = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
-  { href: '/dashboard/bookings', label: 'My bookings', icon: CalendarDays },
+  { href: '/dashboard/bookings', label: 'My bookings', shortLabel: 'Bookings', icon: CalendarDays },
 ]
 
 const SELLER_ITEMS: DashboardNavItem[] = [
@@ -78,12 +80,12 @@ export function DashboardNav({ isSeller }: { isSeller: boolean }) {
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-fg ${
+                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-fg whitespace-nowrap ${
                     active ? 'text-primary-fg' : 'text-fg-muted hover:text-fg'
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
-                  {item.label}
+                  {item.shortLabel ?? item.label}
                 </Link>
               </li>
             )

@@ -20,6 +20,17 @@ describe('DashboardNav', () => {
     expect(tabBar?.className).toContain('pb-[env(safe-area-inset-bottom)]')
   })
 
+  it('uses the short "Bookings" label in the mobile tab bar and the full label in the sidebar', () => {
+    render(<DashboardNav isSeller={false} />)
+    const navs = links()
+    const tabBar = navs.find((n) => n.className.includes('lg:hidden'))!
+    const sidebar = navs.find((n) => n !== tabBar)!
+    expect(tabBar.textContent).toContain('Bookings')
+    expect(tabBar.textContent).not.toContain('My bookings')
+    expect(tabBar.querySelector('a')!.className).toContain('whitespace-nowrap')
+    expect(sidebar.textContent).toContain('My bookings')
+  })
+
   it('shows 2 items for a buyer in each nav', () => {
     render(<DashboardNav isSeller={false} />)
     for (const nav of links()) {

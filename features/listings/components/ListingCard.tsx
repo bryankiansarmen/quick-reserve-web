@@ -4,7 +4,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { MapPin, Star, Zap } from 'lucide-react'
 import { formatPriceShort } from '@/lib/utils/currency'
-import { getFirstAllowedImage } from '@/lib/utils/image'
+import { getFirstAllowedImage, PLACEHOLDER_IMAGE } from '@/lib/utils/image'
+import { ImagePlaceholder } from '@/components/ui/ImagePlaceholder'
 import type { ListingSearchResult } from '../types'
 
 interface ListingCardProps {
@@ -50,14 +51,18 @@ export function ListingCard({ listing }: ListingCardProps) {
     >
       {/* Image: 4:3 aspect ratio with zoom on hover */}
       <div className="relative aspect-[4/3] bg-surface-muted overflow-hidden">
-        <Image
-          src={displayImage}
-          alt={listing.title}
-          fill
-          className="object-cover motion-safe:group-hover:scale-105 motion-safe:transition-transform motion-safe:duration-300"
-          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-          priority={false}
-        />
+        {displayImage === PLACEHOLDER_IMAGE ? (
+          <ImagePlaceholder compact />
+        ) : (
+          <Image
+            src={displayImage}
+            alt={listing.title}
+            fill
+            className="object-cover motion-safe:group-hover:scale-105 motion-safe:transition-transform motion-safe:duration-300"
+            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+            priority={false}
+          />
+        )}
         {listing.booking_mode === 'instant' && (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2.5 py-1 text-xs font-semibold text-fg shadow-sm">
             <Zap className="h-3.5 w-3.5 text-primary-fg" aria-hidden="true" />

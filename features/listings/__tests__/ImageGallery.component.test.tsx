@@ -180,6 +180,7 @@ describe('ImageGallery Component', () => {
     })
 
     expect(heroImage).toBeInTheDocument()
+    expect(screen.getByTestId('image-placeholder')).toHaveTextContent('No image available')
   })
 
   it('provides keyboard navigation hint text', () => {
