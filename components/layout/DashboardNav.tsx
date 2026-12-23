@@ -52,7 +52,7 @@ export function DashboardNav({ isSeller }: { isSeller: boolean }) {
                   aria-current={active ? 'page' : undefined}
                   className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg ${
                     active
-                      ? 'bg-primary/10 text-primary-fg'
+                      ? 'bg-primary/10 text-primary-dark dark:text-primary-fg'
                       : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
                   }`}
                 >
