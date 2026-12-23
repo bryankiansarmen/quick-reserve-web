@@ -119,8 +119,10 @@ describe('ListingCard', () => {
 
     render(<ListingCard listing={noImageListing} />)
 
-    const img = screen.getByAltText('Modern Photography Studio')
-    expect(img).toHaveAttribute('src', expect.stringContaining('placeholder'))
+    expect(screen.queryByAltText('Modern Photography Studio')).not.toBeInTheDocument()
+    const placeholder = screen.getByTestId('image-placeholder')
+    expect(placeholder).toHaveTextContent('No image available')
+    expect(placeholder.className).toContain('bg-surface-muted')
   })
 
   it('uses first image when multiple images provided', () => {
