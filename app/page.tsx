@@ -47,7 +47,7 @@ export default async function HomePage() {
           <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Ready to get started?
           </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-white/90">
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-white">
             Browse available spaces or list your own and start accepting
             bookings today.
           </p>
