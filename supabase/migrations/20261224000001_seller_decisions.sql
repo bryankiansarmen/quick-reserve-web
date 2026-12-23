@@ -3,9 +3,11 @@
 --              updates.
 --   - accept_booking() and decline_booking() are called by the listing's seller
 --     on a request that has a card hold.
---   - cancel_booking() also records who cancelled, in cancel_reason.
+--   - cancel_booking() also records who cancelled, in cancel_reason, and only
+--     signed-in users may call it.
 --   - Signed-in users can no longer update bookings directly, so a booking is
 --     only ever confirmed by confirm_booking(), once it is paid.
+--   - A card hold can no longer be recorded without its respond_by deadline.
 -- Depends on: 20260801000000_cancel_booking_function.sql (cancel_booking),
 --             20261223000000_harden_write_policies.sql (bookings update policy),
 --             20261224000000_request_payment_holds.sql (card hold columns)
@@ -13,21 +15,21 @@
 drop policy "sellers update booking status on own listings" on public.bookings;
 revoke update on public.bookings from authenticated;
 
--- Error codes shared by accept_booking() and decline_booking():
+-- Every card hold has a deadline, so every unanswered request expires.
+alter table public.bookings
+  add constraint bookings_hold_has_deadline
+    check ((authorized_at is null) = (respond_by is null));
+
+-- Locks and returns a request that its seller may decide, for accept_booking()
+-- and decline_booking(). It is internal: no API role may execute it. Raises:
 --   BKC01  the caller is not signed in
 --   BKC02  no such booking
 --   BKC03  the caller is not the seller of the booking's listing
 --   BKC04  the booking is not a pending request with a card hold
---   BKC06  accept only: respond_by has passed
 -- Whether a booking is a request depends on its own capture_method, never on
 -- the listing's current booking mode.
-
--- Records that the host accepted, and returns the payment intent to charge. The
--- booking stays pending until confirm_booking() records the charge. Accepting
--- again while it is pending succeeds and changes nothing, even after
--- respond_by, so a failed charge can be retried.
-create function public.accept_booking(p_booking_id uuid)
-returns jsonb
+create function public.lock_request_for_seller(p_booking_id uuid)
+returns public.bookings
 language plpgsql
 security definer
 set search_path = ''
@@ -41,7 +43,8 @@ begin
     raise exception 'not_authenticated' using errcode = 'BKC01';
   end if;
 
-  -- The row lock serialises this with the other booking functions.
+  -- The row lock lasts until the calling transaction ends and serialises the
+  -- decision with the other booking functions.
   select * into v_booking
   from public.bookings
   where id = p_booking_id
@@ -65,6 +68,26 @@ begin
   then
     raise exception 'invalid_booking_status' using errcode = 'BKC04';
   end if;
+
+  return v_booking;
+end;
+$$;
+
+-- Records that the host accepted, and returns the payment intent to charge. The
+-- booking stays pending until confirm_booking() records the charge. Accepting
+-- again while it is pending succeeds and changes nothing, even after
+-- respond_by, so a failed charge can be retried. Raises the errors of
+-- lock_request_for_seller(), and BKC06 when respond_by has passed.
+create function public.accept_booking(p_booking_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_booking public.bookings%rowtype;
+begin
+  v_booking := public.lock_request_for_seller(p_booking_id);
 
   if v_booking.accepted_at is null then
     if v_booking.respond_by <= now() then
@@ -82,9 +105,9 @@ end;
 $$;
 
 -- Cancels a request the host turned down, and returns the payment intent whose
--- hold must be released. An accepted request can no longer be declined, because
--- its charge may be under way. Pending bookings never hold is_booked, so there
--- is no slot to release.
+-- hold must be released. Raises the errors of lock_request_for_seller(), and
+-- BKC04 for an accepted request, because its charge may be under way. Pending
+-- bookings never hold is_booked, so there is no slot to release.
 create function public.decline_booking(p_booking_id uuid)
 returns jsonb
 language plpgsql
@@ -93,36 +116,10 @@ set search_path = ''
 as $$
 declare
   v_booking public.bookings%rowtype;
-  v_seller_id uuid;
-  v_caller uuid := auth.uid();
 begin
-  if v_caller is null then
-    raise exception 'not_authenticated' using errcode = 'BKC01';
-  end if;
+  v_booking := public.lock_request_for_seller(p_booking_id);
 
-  -- See accept_booking() for the lock.
-  select * into v_booking
-  from public.bookings
-  where id = p_booking_id
-  for update;
-
-  if not found then
-    raise exception 'booking_not_found' using errcode = 'BKC02';
-  end if;
-
-  select seller_id into v_seller_id
-  from public.listings
-  where id = v_booking.listing_id;
-
-  if v_caller is distinct from v_seller_id then
-    raise exception 'not_authorized' using errcode = 'BKC03';
-  end if;
-
-  if v_booking.capture_method <> 'manual'
-    or v_booking.status <> 'pending'
-    or v_booking.authorized_at is null
-    or v_booking.accepted_at is not null
-  then
+  if v_booking.accepted_at is not null then
     raise exception 'invalid_booking_status' using errcode = 'BKC04';
   end if;
 
@@ -136,16 +133,10 @@ begin
 end;
 $$;
 
-revoke execute on function public.accept_booking(uuid) from public, anon;
-grant execute on function public.accept_booking(uuid) to authenticated;
-revoke execute on function public.decline_booking(uuid) from public, anon;
-grant execute on function public.decline_booking(uuid) to authenticated;
-
 -- Same function as in 20260801000000, plus cancel_reason and an empty
 -- search_path. A caller who is both buyer and seller counts as the buyer.
 -- An accepted request can still be cancelled: if its charge lands afterwards,
 -- confirm_booking() returns 'cancelled_before_payment' and it is refunded.
--- "create or replace" keeps the existing execute grants.
 create or replace function public.cancel_booking(p_booking_id uuid)
 returns jsonb
 language plpgsql
@@ -208,3 +199,11 @@ begin
   ));
 end;
 $$;
+
+revoke execute on function public.lock_request_for_seller(uuid) from public, anon, authenticated;
+revoke execute on function public.accept_booking(uuid) from public, anon;
+grant execute on function public.accept_booking(uuid) to authenticated;
+revoke execute on function public.decline_booking(uuid) from public, anon;
+grant execute on function public.decline_booking(uuid) to authenticated;
+revoke execute on function public.cancel_booking(uuid) from public, anon;
+grant execute on function public.cancel_booking(uuid) to authenticated;

@@ -216,18 +216,53 @@ describe.each(['accept_booking', 'decline_booking'] as const)('%s guards', (deci
 
     expect(error?.code).toBe('BKC02')
   })
+})
 
-  // The execute grant stops these callers before the function's own BKC01 check.
-  it.each([
-    ['a signed-out caller', anonClient()],
-    ['the service role', admin],
-  ])('refuses %s', async (_, client) => {
+describe('execute grants', () => {
+  // The grants stop these callers before the functions' own BKC01 check.
+  describe.each(['accept_booking', 'decline_booking', 'cancel_booking'] as const)(
+    '%s',
+    (decision) => {
+      it.each([
+        ['a signed-out caller', anonClient()],
+        ['the service role', admin],
+      ])('refuses %s', async (_, client) => {
+        const { id } = await givenHeldRequest()
+
+        const { error } = await decide(client, decision, id)
+
+        expect(error?.code).toBe('42501')
+        expect((await readBooking(id)).status).toBe('pending')
+      })
+    },
+  )
+
+  it('lock_request_for_seller cannot be called directly, even by the seller', async () => {
     const { id } = await givenHeldRequest()
 
-    const { error } = await decide(client, decision, id)
+    const { error } = await seller.client.rpc('lock_request_for_seller', {
+      p_booking_id: id,
+    })
 
     expect(error?.code).toBe('42501')
   })
+})
+
+describe('card hold deadline', () => {
+  it.each(['authorized_at', 'respond_by'])(
+    'a booking cannot lose only its %s',
+    async (column) => {
+      const { id } = await givenHeldRequest()
+
+      const { error } = await admin
+        .from('bookings')
+        .update({ [column]: null })
+        .eq('id', id)
+
+      expect(error?.code).toBe('23514')
+      expect(error?.message).toContain('bookings_hold_has_deadline')
+    },
+  )
 })
 
 describe('cancel_booking', () => {
