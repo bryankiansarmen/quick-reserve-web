@@ -46,7 +46,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     redirect(`/login?redirectTo=${encodeURIComponent(`/checkout/${bookingId}`)}`)
   }
 
-  const checkout = await getCheckoutBooking(supabase, bookingId)
+  const checkout = await getCheckoutBooking(supabase, bookingId, user.id)
 
   if (!checkout) {
     notFound()

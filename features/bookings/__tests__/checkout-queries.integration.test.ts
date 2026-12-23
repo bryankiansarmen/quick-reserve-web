@@ -127,7 +127,7 @@ describe('getCheckoutBooking', () => {
       slot_id: slot.id,
     })
 
-    const result = await getCheckoutBooking(buyerClient, booking.id)
+    const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result).not.toBeNull()
     expect(result!.booking.id).toBe(booking.id)
@@ -148,7 +148,7 @@ describe('getCheckoutBooking', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('missing')
     createdUserIds.push(buyer.id)
 
-    const result = await getCheckoutBooking(buyerClient, '00000000-0000-0000-0000-000000000000')
+    const result = await getCheckoutBooking(buyerClient, '00000000-0000-0000-0000-000000000000', buyer.id)
 
     expect(result).toBeNull()
   })
@@ -167,9 +167,26 @@ describe('getCheckoutBooking', () => {
       slot_id: slot.id,
     })
 
-    const result = await getCheckoutBooking(buyer2Client, booking.id)
+    const result = await getCheckoutBooking(buyer2Client, booking.id, buyer2.id)
 
     expect(result).toBeNull()
+  })
+
+  it("returns null for the listing's seller, who can read the booking under RLS", async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('seller-view')
+    const { client: buyerClient, user: buyer } = await signUpBuyer('seller-view')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id)
+    const slot = await createSlot(sellerClient, listing.id)
+    const booking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+    })
+
+    expect(await getCheckoutBooking(sellerClient, booking.id, seller.id)).toBeNull()
+    expect(await getCheckoutBooking(buyerClient, booking.id, buyer.id)).not.toBeNull()
   })
 
   it('returns data for a confirmed booking (success page can render)', async () => {
@@ -187,7 +204,7 @@ describe('getCheckoutBooking', () => {
       status: 'confirmed',
     })
 
-    const result = await getCheckoutBooking(buyerClient, booking.id)
+    const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result).not.toBeNull()
     expect(result!.booking.status).toBe('confirmed')
@@ -208,7 +225,7 @@ describe('getCheckoutBooking', () => {
       slot_id: slot.id,
     })
 
-    const result = await getCheckoutBooking(buyerClient, booking.id)
+    const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result!.listing.image).toBe('https://example.com/first.jpg')
   })

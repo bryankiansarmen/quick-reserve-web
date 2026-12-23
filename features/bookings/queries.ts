@@ -78,8 +78,10 @@ export async function createPendingBooking(
 /**
  * Fetch the checkout details for a booking owned by the current user.
  *
- * RLS enforces that a buyer can only read their own bookings, so a booking
- * belonging to another user resolves to null (clean 404 rather than a leak).
+ * RLS also lets a seller read bookings on their own listings, so the explicit
+ * `buyer_id` filter is what keeps a seller (or anyone else) from loading a
+ * buyer's checkout: such a booking resolves to null (clean 404 rather than a
+ * leak of the payment details).
  *
  * The result is denormalized into a flat CheckoutBooking shape for the
  * checkout page (order summary + payment intent binding).
@@ -87,6 +89,7 @@ export async function createPendingBooking(
 export async function getCheckoutBooking(
   supabase: SupabaseClient,
   bookingId: string,
+  userId: string,
 ): Promise<CheckoutBooking | null> {
   const { data, error } = await supabase
     .from('bookings')
@@ -113,6 +116,7 @@ export async function getCheckoutBooking(
     `,
     )
     .eq('id', bookingId)
+    .eq('buyer_id', userId)
     .single()
 
   if (error || !data) return null

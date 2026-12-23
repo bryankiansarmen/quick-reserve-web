@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import {
+  adminClient,
   createListing,
   createSlot,
   seedBooking,
@@ -9,10 +10,23 @@ import { getBuyerBookings, getSellerBookings, getSellerEarnings } from '../queri
 
 const HOUR_MS = 60 * 60 * 1000
 
+const createdUserIds: string[] = []
+
+afterAll(async () => {
+  for (const id of createdUserIds) {
+    try {
+      await adminClient().auth.admin.deleteUser(id)
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+})
+
 describe('dashboard queries for a user who is both buyer and seller', () => {
   it('keeps buyer bookings, seller bookings and earnings on their own side', async () => {
     const { client: clientA, user: userA } = await signUpUser('dual-a')
     const { client: clientB, user: userB } = await signUpUser('dual-b')
+    createdUserIds.push(userA.id, userB.id)
 
     // A sells X; B sells Y. A buys on Y; B buys on X.
     const listingX = await createListing(clientA, userA.id, { title: 'Listing X' })
