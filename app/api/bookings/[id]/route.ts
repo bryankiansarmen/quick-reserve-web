@@ -1,24 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { cancelStripePaymentIntent } from '@/lib/stripe/cancel-payment-intent'
+import { capturePaymentIntent } from '@/lib/stripe/capture-payment-intent'
 import { updateBookingSchema } from '@/features/bookings/validation'
 import { notifyBookingCancelled } from '@/features/bookings/notifications'
 import type {
   UpdateBookingAction,
+  UpdateBookingErrorCode,
   UpdateBookingErrorResponse,
 } from '@/features/bookings/types'
 
 /**
  * PATCH /api/bookings/[id]
  *
- * Seller accept/decline for request-to-book listings. Accept moves a
- * `pending` booking to `confirmed`; decline moves it to `cancelled`.
+ * Every action calls a database function that checks the caller and the
+ * booking's state and saves the change in one transaction. Stripe is called
+ * only after that.
  *
- * Authorization is defense-in-depth: the route fetches the booking with the
- * session-scoped client, and the RLS policy "sellers update booking status on
- * own listings" independently blocks any write to a booking whose listing the
- * caller does not own — so even a caller who can read a booking (e.g. its own
- * buyer) cannot change its status.
+ * `accept` (the listing's seller, on a request with a card hold) charges the
+ * card. The booking stays `pending` until the webhook service sees the payment
+ * and confirms it. Accepting again while it is pending retries the charge.
+ *
+ * `decline` (same caller and state) cancels the booking and releases the hold.
  *
  * The `cancel` action lets the booking's buyer OR the listing's
  * seller cancel a `pending` or `confirmed` booking before the slot starts. It
@@ -84,112 +87,16 @@ export async function PATCH(
 
     const { action } = validation.data as { action: UpdateBookingAction }
 
-    if (action === 'cancel') {
-      return handleCancellation(supabase, await params)
-    }
-
     const { id } = await params
 
-    const { data: booking, error: fetchError } = await supabase
-      .from('bookings')
-      .select(
-        `
-        id,
-        status,
-        stripe_payment_intent_id,
-        listing:listings(
-          booking_mode
-        )
-      `,
-      )
-      .eq('id', id)
-      .single()
-
-    if (fetchError || !booking) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'NOT_FOUND',
-            message: 'Booking not found.',
-          } satisfies UpdateBookingErrorResponse,
-        },
-        { status: 404 },
-      )
+    switch (action) {
+      case 'accept':
+        return await handleAcceptance(supabase, id)
+      case 'decline':
+        return await handleDecline(supabase, id)
+      case 'cancel':
+        return await handleCancellation(supabase, id)
     }
-
-    const listing = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing
-
-    const canAcceptOrDecline =
-      booking.status === 'pending' &&
-      listing?.booking_mode === 'request'
-
-    if (!canAcceptOrDecline) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'INVALID_ACTION',
-            message:
-              'This booking can only be accepted or declined while it is pending on a request-to-book listing.',
-          } satisfies UpdateBookingErrorResponse,
-        },
-        { status: 400 },
-      )
-    }
-
-    const nextStatus = action === 'accept' ? 'confirmed' : 'cancelled'
-
-    const { data: updated, error: updateError } = await supabase
-      .from('bookings')
-      .update({ status: nextStatus })
-      .eq('id', id)
-      .select('id, status')
-      .single()
-
-    if (updateError || !updated) {
-      console.error('[PATCH /api/bookings/[id]] Failed to update booking:', {
-        bookingId: id,
-        action,
-        error: updateError?.message,
-        code: updateError?.code,
-        timestamp: new Date().toISOString(),
-      })
-
-      // RLS "sellers update booking status on own listings" denies the write
-      // for a caller who is not the listing's seller (e.g. the booking's own
-      // buyer). A row the policy hides comes back as zero rows (PGRST116), a
-      // disallowed new status as 42501. Surface both as 403 rather than a
-      // misleading 500.
-      if (updateError?.code === '42501' || updateError?.code === 'PGRST116') {
-        return NextResponse.json(
-          {
-            error: {
-              code: 'FORBIDDEN',
-              message: 'Only the seller of this listing can accept or decline bookings.',
-            } satisfies UpdateBookingErrorResponse,
-          },
-          { status: 403 },
-        )
-      }
-
-      return NextResponse.json(
-        {
-          error: {
-            code: 'INTERNAL_ERROR',
-            message: 'An error occurred while updating the booking. Please try again.',
-          } satisfies UpdateBookingErrorResponse,
-        },
-        { status: 500 },
-      )
-    }
-
-    // Release the buyer's authorization only once the decline is saved. A
-    // failure here is logged and ignored: the webhook service refunds a
-    // payment that lands on a cancelled booking.
-    if (action === 'decline') {
-      await cancelStripePaymentIntent(id, booking.stripe_payment_intent_id)
-    }
-
-    return NextResponse.json({ data: updated }, { status: 200 })
   } catch (error) {
     console.error('[PATCH /api/bookings/[id]] Unexpected error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -208,14 +115,63 @@ export async function PATCH(
   }
 }
 
+type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>
+
+interface SellerDecisionResult {
+  stripe_payment_intent_id: string | null
+}
+
 interface CancelBookingResult {
   previous_status: 'pending' | 'confirmed'
   stripe_payment_intent_id: string | null
   cancelled_by: 'buyer' | 'seller'
 }
 
+const HOLD_EXPIRED_MESSAGE =
+  "The card hold for this request has expired, so the booking can't be accepted."
+
+/** Custom SQLSTATEs raised by the booking functions. */
+const DB_ERRORS: Record<string, { code: UpdateBookingErrorCode; status: number }> = {
+  BKC01: { code: 'UNAUTHENTICATED', status: 401 },
+  BKC02: { code: 'NOT_FOUND', status: 404 },
+  BKC03: { code: 'FORBIDDEN', status: 403 },
+  BKC04: { code: 'INVALID_ACTION', status: 400 },
+  BKC05: { code: 'INVALID_ACTION', status: 400 },
+  BKC06: { code: 'HOLD_EXPIRED', status: 409 },
+}
+
+/** What to tell the caller for each SQLSTATE; `default` covers any other error. */
+const DB_ERROR_MESSAGES: Record<
+  UpdateBookingAction,
+  Record<string, string> & { default: string }
+> = {
+  accept: {
+    BKC01: 'You must be signed in to accept a booking.',
+    BKC02: 'Booking not found.',
+    BKC03: 'Only the seller of this listing can accept or decline bookings.',
+    BKC04: "This request can't be accepted. It may already be confirmed or cancelled.",
+    BKC06: HOLD_EXPIRED_MESSAGE,
+    default: 'An error occurred while accepting the booking. Please try again.',
+  },
+  decline: {
+    BKC01: 'You must be signed in to decline a booking.',
+    BKC02: 'Booking not found.',
+    BKC03: 'Only the seller of this listing can accept or decline bookings.',
+    BKC04: "This request can't be declined. It may already be accepted or cancelled.",
+    default: 'An error occurred while declining the booking. Please try again.',
+  },
+  cancel: {
+    BKC01: 'You must be signed in to cancel a booking.',
+    BKC02: 'Booking not found.',
+    BKC03: 'Only the buyer or the listing owner can cancel this booking.',
+    BKC04: 'This booking can no longer be cancelled.',
+    BKC05: 'This booking can no longer be cancelled because the slot has already started.',
+    default: 'An error occurred while cancelling the booking. Please try again.',
+  },
+}
+
 function errorResponse(
-  code: UpdateBookingErrorResponse['code'],
+  code: UpdateBookingErrorCode,
   message: string,
   status: number,
 ): NextResponse {
@@ -230,6 +186,84 @@ function errorResponse(
   )
 }
 
+/** Logs a failed booking function call and maps its error to a response. */
+function dbErrorResponse(
+  action: UpdateBookingAction,
+  bookingId: string,
+  error: { code: string; message: string } | null,
+): NextResponse {
+  console.error('[PATCH /api/bookings/[id]] Booking update failed:', {
+    bookingId,
+    action,
+    code: error?.code,
+    message: error?.message,
+    timestamp: new Date().toISOString(),
+  })
+
+  const messages = DB_ERROR_MESSAGES[action]
+  const known = error ? DB_ERRORS[error.code] : undefined
+  const message = error ? messages[error.code] : undefined
+
+  if (!known || !message) {
+    return errorResponse('INTERNAL_ERROR', messages.default, 500)
+  }
+  return errorResponse(known.code, message, known.status)
+}
+
+/**
+ * Accept a request, then charge the held card. A failed charge leaves the
+ * request accepted but unpaid, so the host can try again.
+ */
+async function handleAcceptance(
+  supabase: SupabaseServerClient,
+  id: string,
+): Promise<NextResponse> {
+  const { data, error } = await supabase.rpc('accept_booking', { p_booking_id: id })
+
+  if (error || !data) {
+    return dbErrorResponse('accept', id, error)
+  }
+
+  const { stripe_payment_intent_id: paymentIntentId } = data as SellerDecisionResult
+
+  if (!paymentIntentId) {
+    console.error('[PATCH /api/bookings/[id]] Accepted booking has no Payment Intent.', {
+      bookingId: id,
+    })
+  }
+
+  const payment = paymentIntentId ? await capturePaymentIntent(paymentIntentId) : 'failed'
+
+  switch (payment) {
+    case 'captured':
+      return NextResponse.json({ data: { id, status: 'pending', payment } }, { status: 200 })
+    case 'hold_expired':
+      return errorResponse('HOLD_EXPIRED', HOLD_EXPIRED_MESSAGE, 409)
+    case 'failed':
+      return errorResponse(
+        'PAYMENT_FAILED',
+        "We couldn't charge the buyer's card. The booking isn't confirmed yet. Please try again.",
+        502,
+      )
+  }
+}
+
+/** Decline a request, then release the card hold (best-effort). */
+async function handleDecline(
+  supabase: SupabaseServerClient,
+  id: string,
+): Promise<NextResponse> {
+  const { data, error } = await supabase.rpc('decline_booking', { p_booking_id: id })
+
+  if (error || !data) {
+    return dbErrorResponse('decline', id, error)
+  }
+
+  await cancelStripePaymentIntent(id, (data as SellerDecisionResult).stripe_payment_intent_id)
+
+  return NextResponse.json({ data: { id, status: 'cancelled' } }, { status: 200 })
+}
+
 /**
  * Cancel a booking by delegating the guarded, atomic transition to the
  * `cancel_booking()` SECURITY DEFINER function. The function enforces
@@ -237,61 +271,17 @@ function errorResponse(
  * confirmed only, slot not started) inside a single transaction that also
  * releases the slot — RLS alone cannot express this atomically for a Buyer,
  * who has no UPDATE grant on availability_slots.
- *
- * Custom SQLSTATEs raised by the function are mapped to HTTP responses.
  */
 async function handleCancellation(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  params: { id: string },
+  supabase: SupabaseServerClient,
+  id: string,
 ): Promise<NextResponse> {
-  const { id } = params
-
   const { data, error } = await supabase.rpc('cancel_booking', {
     p_booking_id: id,
   })
 
   if (error || !data) {
-    console.error('[PATCH /api/bookings/[id]] Cancel failed:', {
-      bookingId: id,
-      code: error?.code,
-      message: error?.message,
-      timestamp: new Date().toISOString(),
-    })
-
-    switch (error?.code) {
-      case 'BKC01':
-        return errorResponse(
-          'UNAUTHENTICATED',
-          'You must be signed in to cancel a booking.',
-          401,
-        )
-      case 'BKC02':
-        return errorResponse('NOT_FOUND', 'Booking not found.', 404)
-      case 'BKC03':
-        return errorResponse(
-          'FORBIDDEN',
-          'Only the buyer or the listing owner can cancel this booking.',
-          403,
-        )
-      case 'BKC04':
-        return errorResponse(
-          'INVALID_ACTION',
-          'This booking can no longer be cancelled.',
-          400,
-        )
-      case 'BKC05':
-        return errorResponse(
-          'INVALID_ACTION',
-          'This booking can no longer be cancelled because the slot has already started.',
-          400,
-        )
-      default:
-        return errorResponse(
-          'INTERNAL_ERROR',
-          'An error occurred while cancelling the booking. Please try again.',
-          500,
-        )
-    }
+    return dbErrorResponse('cancel', id, error)
   }
 
   const result = data as CancelBookingResult

@@ -140,6 +140,8 @@ export type UpdateBookingErrorCode =
   | 'NOT_FOUND'
   | 'VALIDATION_ERROR'
   | 'INVALID_ACTION'
+  | 'HOLD_EXPIRED'
+  | 'PAYMENT_FAILED'
   | 'INTERNAL_ERROR'
 
 export interface UpdateBookingErrorResponse {
