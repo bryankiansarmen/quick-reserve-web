@@ -5,6 +5,7 @@ import { CategoryGrid } from '@/features/marketing/components/CategoryGrid'
 import { HowItWorks } from '@/features/marketing/components/HowItWorks'
 import { TrustSection } from '@/features/marketing/components/TrustSection'
 import { Button } from '@/components/ui/Button'
+import { JsonLd } from '@/components/seo/JsonLd'
 import { getFeaturedListings, getCategoryCounts } from '@/features/marketing/queries'
 
 export const metadata: Metadata = {
@@ -90,9 +91,6 @@ function StructuredData() {
   }
 
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-    />
+    <JsonLd data={structuredData} />
   )
 }

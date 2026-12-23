@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { searchListings } from '@/features/listings/queries'
 import { searchQuerySchema } from '@/features/listings/validation'
 import { SearchPageClient } from '@/features/search/components/SearchPageClient'
+import { JsonLd } from '@/components/seo/JsonLd'
 
 export const dynamic = 'force-dynamic'
 
@@ -184,10 +185,6 @@ function StructuredData({
   }
 
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-      suppressHydrationWarning
-    />
+    <JsonLd data={structuredData} />
   )
 }
