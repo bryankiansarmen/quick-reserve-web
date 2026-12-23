@@ -123,3 +123,68 @@ export function groupSlotsByDate<
   // Convert to sorted array of entries (chronological order)
   return new Map(Array.from(grouped).sort((a, b) => a[0].localeCompare(b[0])))
 }
+
+/**
+ * Format slot duration as a human-readable string.
+ * Examples: "2h 30m", "1h", "45m"
+ */
+export function formatDuration(startTime: string, endTime: string): string {
+  const ms = new Date(endTime).getTime() - new Date(startTime).getTime()
+  const hours = Math.floor(ms / (1000 * 60 * 60))
+  const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60))
+
+  if (hours === 0) return `${minutes}m`
+  if (minutes === 0) return `${hours}h`
+  return `${hours}h ${minutes}m`
+}
+
+/**
+ * Format a slot as date plus time range using the browser locale.
+ * Examples:
+ *   US: "Mon, Jan 15, 2026 • 2:00 PM – 4:00 PM"
+ *   UK: "Mon, 15 Jan 2026 • 14:00 – 16:00"
+ * Uses undefined locale to respect the browser's locale preference.
+ */
+export function formatSlotRange(startTime: string, endTime: string): string {
+  const start = new Date(startTime)
+  const end = new Date(endTime)
+
+  const dateFormatter = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+
+  const timeFormatter = new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true, // Adapts to locale (becomes 24h where appropriate)
+  })
+
+  return `${dateFormatter.format(start)} • ${timeFormatter.format(start)} – ${timeFormatter.format(end)}`
+}
+
+/**
+ * True when the string is a real calendar date written as YYYY-MM-DD.
+ * Rejects impossible dates such as 2027-02-31.
+ */
+export function isRealCalendarDate(dateStr: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr)
+  if (!match) return false
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  )
+}
+
+/**
+ * True when a YYYY-MM-DD day is before today's UTC day. Search dates are UTC
+ * days, so this does not depend on the machine's time zone.
+ */
+export function isPastUtcDay(dateStr: string): boolean {
+  return dateStr < new Date().toISOString().slice(0, 10)
+}

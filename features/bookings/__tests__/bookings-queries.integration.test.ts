@@ -237,7 +237,12 @@ describe('createPendingBooking', () => {
     })
 
     expect(error).toBeNull()
-    expect((data as unknown as { capture_method: string }).capture_method).toBe('manual')
+    const { data: row } = await buyerClient
+      .from('bookings')
+      .select('capture_method')
+      .eq('id', data!.id)
+      .single()
+    expect(row!.capture_method).toBe('manual')
   })
 
   it('rejects automatic capture on a request listing (42501)', async () => {
@@ -281,12 +286,17 @@ describe('createPendingBooking', () => {
 
     expect(error).toBeNull()
     expect(data).not.toBeNull()
-    expect(data!.status).toBe('pending')
-    expect(data!.buyer_id).toBe(buyer.id)
-    expect(data!.listing_id).toBe(listing.id)
-    expect(data!.slot_id).toBe(slot.id)
-    expect(data!.stripe_payment_intent_id).toBe(piId)
-    expect(data!.amount_cents).toBe(5000)
+    const { data: row } = await buyerClient
+      .from('bookings')
+      .select('*')
+      .eq('id', data!.id)
+      .single()
+    expect(row!.status).toBe('pending')
+    expect(row!.buyer_id).toBe(buyer.id)
+    expect(row!.listing_id).toBe(listing.id)
+    expect(row!.slot_id).toBe(slot.id)
+    expect(row!.stripe_payment_intent_id).toBe(piId)
+    expect(row!.amount_cents).toBe(5000)
   })
 
   it('enforces RLS - buyer_id must match auth.uid()', async () => {

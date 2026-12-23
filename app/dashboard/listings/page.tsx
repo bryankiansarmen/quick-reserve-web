@@ -1,45 +1,22 @@
-import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import { requireSeller } from '@/lib/auth/session'
 import ListingStatusToggle from '@/features/listings/components/ListingStatusToggle'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { Building2 } from 'lucide-react'
+import { CATEGORY_LABELS } from '@/lib/constants/categories'
+import type { ListingCategory } from '@/lib/constants/listings'
 
 export const metadata = {
   title: 'My Listings | Quick Reserve',
   description: 'Manage your space listings on Quick Reserve',
 }
 
-const categoryLabels: Record<string, string> = {
-  'photography-studio': 'Photography Studio',
-  'event-venue': 'Event Venue',
-  'meeting-room': 'Meeting Room',
-  'activity-space': 'Activity Space',
-}
-
 export default async function SellerListingsPage() {
+  const user = await requireSeller()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
-
-  // Verify seller role
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('roles')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.roles?.includes('seller')) {
-    redirect('/dashboard')
-  }
 
   const { data: listings, error } = await supabase
     .from('listings')
@@ -133,7 +110,7 @@ export default async function SellerListingsPage() {
                     <StatusBadge status={listing.status} />
                   </div>
                   <p className="mt-0.5 text-sm text-fg-muted">
-                    {categoryLabels[listing.category] ?? listing.category} ·{' '}
+                    {CATEGORY_LABELS[listing.category as ListingCategory] ?? listing.category} ·{' '}
                     {listing.location} ·{' '}
                     <span className="font-medium text-fg">
                       ${(listing.price_cents / 100).toFixed(2)} / slot
@@ -144,7 +121,7 @@ export default async function SellerListingsPage() {
                   <ListingStatusToggle
                     listingId={listing.id}
                     currentStatus={listing.status as 'draft' | 'published' | 'archived'}
-                    hasImages={listing.images && listing.images.length > 0}
+                    hasImages={(listing.images?.length ?? 0) > 0}
                   />
                   <Link
                     href={`/dashboard/listings/${listing.id}/edit`}
@@ -158,11 +135,11 @@ export default async function SellerListingsPage() {
                   >
                     Availability
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                      ((listing.slot_count as unknown as { count: number }[])?.[0]?.count ?? 0) === 0
+                      (listing.slot_count[0]?.count ?? 0) === 0
                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400'
                         : 'bg-surface-muted text-fg-muted'
                     }`}>
-                      {((listing.slot_count as unknown as { count: number }[])?.[0]?.count ?? 0)}
+                      {listing.slot_count[0]?.count ?? 0}
                     </span>
                   </Link>
                 </div>

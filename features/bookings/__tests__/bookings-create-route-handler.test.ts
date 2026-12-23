@@ -75,6 +75,18 @@ describe('POST /api/bookings — Payment Intent', () => {
   })
 })
 
+describe('POST /api/bookings — unknown booking mode', () => {
+  it('fails before any Stripe call when the slot lookup refuses the mode', async () => {
+    m.mockVerifySlot.mockRejectedValue(new Error('Unexpected value in listings.booking_mode'))
+
+    const response = await callPOST()
+
+    expect(response.status).toBe(500)
+    expect(m.mockCreatePaymentIntent).not.toHaveBeenCalled()
+    expect(m.mockCreatePending).not.toHaveBeenCalled()
+  })
+})
+
 describe('POST /api/bookings — capture method', () => {
   it.each([
     ['request', 'manual'],

@@ -1,10 +1,49 @@
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
-import type {
-  ListingSearchParams,
-  ListingSearchResult,
-  PaginatedListingsResponse,
-  ListingDetail,
+import type { Tables } from '@/lib/supabase/database.types'
+import { narrowForDisplay } from '@/lib/supabase/narrow'
+import { BOOKING_MODES, SEARCH_DEFAULTS } from '@/lib/constants/listings'
+import {
+  LISTING_STATUSES,
+  type ListingSearchParams,
+  type ListingSearchResult,
+  type PaginatedListingsResponse,
+  type ListingDetail,
 } from './types'
+
+export const SEARCH_COLUMNS =
+  'id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode'
+
+/** The columns SEARCH_COLUMNS selects, typed from the generated view row. */
+type SearchRow = Pick<
+  Tables<'published_listings_with_rating'>,
+  | 'id'
+  | 'title'
+  | 'price_cents'
+  | 'location'
+  | 'images'
+  | 'avg_rating'
+  | 'review_count'
+  | 'booking_mode'
+>
+
+/** Map a row of published_listings_with_rating to the shape the UI renders. */
+export function toListingSearchResult(row: SearchRow): ListingSearchResult {
+  return {
+    id: row.id,
+    title: row.title,
+    price_cents: row.price_cents,
+    location: row.location,
+    images: row.images || [],
+    avg_rating: Number(row.avg_rating ?? 0),
+    review_count: Number(row.review_count ?? 0),
+    // The column is NOT NULL; a row without it keeps the old fallback.
+    booking_mode:
+      row.booking_mode == null
+        ? undefined
+        : narrowForDisplay(BOOKING_MODES, row.booking_mode, 'listings.booking_mode'),
+  }
+}
 
 /**
  * Search published listings with filters, sorting, and pagination.
@@ -28,19 +67,35 @@ export async function searchListings(
     minPrice,
     maxPrice,
     date,
-    page = 1,
-    pageSize = 20,
-    sort = 'newest',
+    page = SEARCH_DEFAULTS.page,
+    pageSize = SEARCH_DEFAULTS.pageSize,
+    sort = SEARCH_DEFAULTS.sort,
   } = params
 
-  // Base query: published listings only, with exact count
+  // Base query: published listings only, with exact count. With a date, an
+  // inner embed keeps only listings with a free slot starting on that UTC day;
+  // PostgREST applies it as a join in SQL and returns each listing once, so no
+  // slot rows travel to the app. (The foreign key is named because bookings
+  // also links the two tables.)
+  const columns = date
+    ? `${SEARCH_COLUMNS}, availability_slots!availability_slots_listing_id_fkey!inner(id)`
+    : SEARCH_COLUMNS
   let query = supabase
     .from('published_listings_with_rating')
-    .select(
-      'id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode',
-      { count: 'exact' },
-    )
+    // The select string is built at runtime, so postgrest-js cannot infer the
+    // row type: SearchRow is stated once here. The date embed adds a field the
+    // mapper ignores.
+    .select<string, SearchRow>(columns, { count: 'exact' })
     .eq('status', 'published')
+
+  if (date) {
+    const startOfDay = new Date(`${date}T00:00:00Z`)
+    const startOfNextDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000)
+    query = query
+      .eq('availability_slots.is_booked', false)
+      .gte('availability_slots.start_time', startOfDay.toISOString())
+      .lt('availability_slots.start_time', startOfNextDay.toISOString())
+  }
 
   // Apply category filter
   if (category) {
@@ -66,57 +121,20 @@ export async function searchListings(
     query = query.lte('price_cents', maxPrice)
   }
 
-  // Apply date filter: has at least one available (unbooked) slot on that date
-  // Optimized to use a single subquery instead of two separate queries
-  if (date) {
-    const startOfDay = `${date}T00:00:00Z`
-    const endOfDay = `${date}T23:59:59.999Z`
-
-    // Use Supabase's subquery capability to filter efficiently
-    // This executes as a single SQL query with a WHERE EXISTS clause
-    const { data: availableListingIds, error: slotsError } = await supabase
-      .from('availability_slots')
-      .select('listing_id')
-      .gte('start_time', startOfDay)
-      .lte('start_time', endOfDay)
-      .eq('is_booked', false)
-
-    if (slotsError) {
-      console.error('[searchListings] Error fetching available slots:', slotsError)
-      throw new Error('Failed to search listings')
-    }
-
-    if (!availableListingIds || availableListingIds.length === 0) {
-      // No listings have available slots on this date - return early
-      return {
-        data: [],
-        pagination: {
-          page,
-          pageSize,
-          total: 0,
-        },
-      }
-    }
-
-    // Extract unique listing IDs and filter main query
-    const uniqueListingIds = [...new Set(availableListingIds.map(row => row.listing_id))]
-    query = query.in('id', uniqueListingIds)
-  }
-
   // Apply sorting
   switch (sort) {
     case 'price_asc':
-      query = query.order('price_cents', { ascending: true })
+      query = query.order('price_cents', { ascending: true }).order('id')
       break
     case 'price_desc':
-      query = query.order('price_cents', { ascending: false })
+      query = query.order('price_cents', { ascending: false }).order('id')
       break
     case 'rating_desc':
-      query = query.order('avg_rating', { ascending: false })
+      query = query.order('avg_rating', { ascending: false }).order('id')
       break
     case 'newest':
     default:
-      query = query.order('created_at', { ascending: false })
+      query = query.order('created_at', { ascending: false }).order('id')
       break
   }
 
@@ -126,6 +144,11 @@ export async function searchListings(
 
   // Execute query
   const { data, error, count } = await query
+
+  // A page past the last one is an empty page, not a failed search.
+  if (error?.code === 'PGRST103') {
+    return { data: [], pagination: { page, pageSize, total: count ?? 0 } }
+  }
 
   if (error) {
     console.error('[searchListings] Supabase query error:', {
@@ -137,29 +160,8 @@ export async function searchListings(
     throw new Error('Failed to search listings')
   }
 
-  // Transform raw rows to search result shape
-  // Deduplicates listings if date filter caused multiple results from slots join
-  const resultsMap = new Map<string, ListingSearchResult>()
-
-  for (const row of data || []) {
-    if (!resultsMap.has(row.id)) {
-      resultsMap.set(row.id, {
-        id: row.id,
-        title: row.title,
-        price_cents: row.price_cents,
-        location: row.location,
-        images: row.images || [],
-        avg_rating: Number(row.avg_rating ?? 0),
-        review_count: Number(row.review_count ?? 0),
-        booking_mode: row.booking_mode ?? undefined,
-      })
-    }
-  }
-
-  const results = Array.from(resultsMap.values())
-
   return {
-    data: results,
+    data: (data ?? []).map(toListingSearchResult),
     pagination: {
       page,
       pageSize,
@@ -181,8 +183,13 @@ export async function searchListings(
  * - Non-owner tries to view unpublished listing
  *
  * Slots are filtered to next 30 days, future-only (start_time > now()).
+ *
+ * Wrapped in React cache(), which keys on argument identity: callers in the
+ * same request (metadata and page) must pass the same `userId` to share one
+ * read. The cache lives for one server render and is never shared between
+ * requests or users.
  */
-export async function getListingDetail(
+export const getListingDetail = cache(async function getListingDetail(
   listingId: string,
   userId?: string,
 ): Promise<ListingDetail | null> {
@@ -218,10 +225,8 @@ export async function getListingDetail(
     return null
   }
 
-  // Extract the seller profile (it's in the profiles field as a single object)
-  const sellerData = Array.isArray(listing.profiles)
-    ? listing.profiles[0]
-    : listing.profiles
+  // The seller profile: listings.seller_id is a to-one relationship.
+  const sellerData = listing.profiles
 
   if (!sellerData || !sellerData.id) {
     console.error('[getListingDetail] Invalid seller data structure for listing:', listingId, { sellerData })
@@ -239,13 +244,30 @@ export async function getListingDetail(
   const now = new Date()
   const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
 
-  const { data: slots, error: slotsError } = await supabase
+  // Slots and the rating aggregate are independent: fetch them together.
+  // The rating comes from the published_listings_with_rating view, which only
+  // holds published listings, so draft/archived owner previews keep 0 ratings
+  // and skip that query.
+  const slotsQuery = supabase
     .from('availability_slots')
     .select('id, listing_id, start_time, end_time, is_booked, created_at, updated_at')
     .eq('listing_id', listingId)
     .gte('start_time', now.toISOString()) // future only
     .lte('start_time', thirtyDaysFromNow.toISOString()) // within 30 days
     .order('start_time', { ascending: true })
+  const ratingQuery =
+    listing.status === 'published'
+      ? supabase
+          .from('published_listings_with_rating')
+          .select('avg_rating, review_count')
+          .eq('id', listingId)
+          .single()
+      : Promise.resolve(null)
+
+  const [{ data: slots, error: slotsError }, ratingResult] = await Promise.all([
+    slotsQuery,
+    ratingQuery,
+  ])
 
   if (slotsError) {
     // Log only unexpected errors, not benign failures
@@ -260,22 +282,11 @@ export async function getListingDetail(
     // Return listing without slots on error (graceful degradation)
   }
 
-  // Rating aggregate comes from the published_listings_with_rating view.
-  // Only published listings appear in the view — draft/archived owner previews
-  // keep 0 ratings (the view filters on status='published').
   let listingAvgRating = 0
   let listingReviewCount = 0
-  if (listing.status === 'published') {
-    const { data: ratingRow, error: ratingError } = await supabase
-      .from('published_listings_with_rating')
-      .select('avg_rating, review_count')
-      .eq('id', listingId)
-      .single()
-
-    if (!ratingError && ratingRow) {
-      listingAvgRating = Number(ratingRow.avg_rating ?? 0)
-      listingReviewCount = Number(ratingRow.review_count ?? 0)
-    }
+  if (ratingResult && !ratingResult.error && ratingResult.data) {
+    listingAvgRating = Number(ratingResult.data.avg_rating ?? 0)
+    listingReviewCount = Number(ratingResult.data.review_count ?? 0)
   }
 
   return {
@@ -288,8 +299,8 @@ export async function getListingDetail(
     lat: listing.lat,
     lng: listing.lng,
     images: listing.images || [],
-    booking_mode: listing.booking_mode,
-    status: listing.status,
+    booking_mode: narrowForDisplay(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
+    status: narrowForDisplay(LISTING_STATUSES, listing.status, 'listings.status'),
     created_at: listing.created_at,
     seller: {
       id: sellerData.id,
@@ -303,7 +314,7 @@ export async function getListingDetail(
     avg_rating: listingAvgRating,
     review_count: listingReviewCount,
   }
-}
+})
 
 /**
  * Fetch similar published listings by category (for "You may also like" section).
@@ -319,7 +330,7 @@ export async function getSimilarListings(
 
   const { data, error } = await supabase
     .from('published_listings_with_rating')
-    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode')
+    .select(SEARCH_COLUMNS)
     .eq('status', 'published')
     .eq('category', category)
     .neq('id', excludeId)
@@ -334,14 +345,5 @@ export async function getSimilarListings(
     return []
   }
 
-  return (data || []).map(row => ({
-    id: row.id,
-    title: row.title,
-    price_cents: row.price_cents,
-    location: row.location,
-    images: row.images || [],
-    avg_rating: Number(row.avg_rating ?? 0),
-    review_count: Number(row.review_count ?? 0),
-    booking_mode: row.booking_mode ?? undefined,
-  }))
+  return (data || []).map(toListingSearchResult)
 }

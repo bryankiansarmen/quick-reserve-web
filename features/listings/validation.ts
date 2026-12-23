@@ -1,40 +1,11 @@
 import { z } from 'zod'
-
-export const LISTING_CATEGORIES = [
-  'photography-studio',
-  'event-venue',
-  'meeting-room',
-  'activity-space',
-] as const
-
-export type ListingCategory = (typeof LISTING_CATEGORIES)[number]
-
-export const BOOKING_MODES = ['instant', 'request'] as const
-
-export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024 // 5MB
-export const ALLOWED_IMAGE_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'image/avif',
-] as const
-
-export function validateImageFile(file: File): { valid: boolean; error?: string } {
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_TYPES)[number])) {
-    return {
-      valid: false,
-      error: 'File type is not supported. Please upload an image (JPG, PNG, WebP, GIF, or AVIF).',
-    }
-  }
-  if (file.size > MAX_IMAGE_SIZE_BYTES) {
-    return {
-      valid: false,
-      error: 'File size exceeds the 5MB limit.',
-    }
-  }
-  return { valid: true }
-}
+import {
+  LISTING_CATEGORIES,
+  BOOKING_MODES,
+  LISTING_SORTS,
+  SEARCH_DEFAULTS,
+} from '@/lib/constants/listings'
+import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
 
 /**
  * Zod schema for the create/edit listing form.
@@ -143,47 +114,6 @@ export const slotSchema = z.object({
 )
 
 /**
- * Formats slot duration as human-readable string.
- * Examples: "2h 30m", "1h", "45m"
- */
-export function formatDuration(startTime: string, endTime: string): string {
-  const ms = new Date(endTime).getTime() - new Date(startTime).getTime()
-  const hours = Math.floor(ms / (1000 * 60 * 60))
-  const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60))
-  
-  if (hours === 0) return `${minutes}m`
-  if (minutes === 0) return `${hours}h`
-  return `${hours}h ${minutes}m`
-}
-
-/**
- * Formats time range for display using browser locale.
- * Examples:
- *   US: "Mon, Jan 15, 2026 • 2:00 PM – 4:00 PM"
- *   UK: "Mon, 15 Jan 2026 • 14:00 – 16:00"
- * Uses undefined locale to respect browser's locale preference.
- */
-export function formatTimeRange(startTime: string, endTime: string): string {
-  const start = new Date(startTime)
-  const end = new Date(endTime)
-  
-  const dateFormatter = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-  
-  const timeFormatter = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true, // Adapts to locale (becomes 24h where appropriate)
-  })
-  
-  return `${dateFormatter.format(start)} • ${timeFormatter.format(start)} – ${timeFormatter.format(end)}`
-}
-
-/**
  * Zod schema for GET /api/listings search query parameters.
  * Validates filters, sorting, and pagination.
  * All parameters are optional with sensible defaults.
@@ -194,21 +124,12 @@ export const searchQuerySchema = z.object({
   minPrice: z.coerce.number().int('Price must be an integer').nonnegative('Price cannot be negative').optional(),
   maxPrice: z.coerce.number().int('Price must be an integer').nonnegative('Price cannot be negative').optional(),
   date: z.string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
-    .refine(
-      (dateStr) => {
-        if (!dateStr) return true
-        const inputDate = new Date(dateStr + 'T00:00:00')
-        const today = new Date()
-        today.setHours(0, 0, 0, 0)
-        return inputDate >= today
-      },
-      { message: 'Date cannot be in the past' }
-    )
+    .refine(isRealCalendarDate, { message: 'Date must be in YYYY-MM-DD format' })
+    .refine((dateStr) => !isPastUtcDay(dateStr), { message: 'Date cannot be in the past' })
     .optional(),
-  page: z.coerce.number().int('Page must be an integer').positive('Page must be at least 1').default(1),
-  pageSize: z.coerce.number().int('Page size must be an integer').positive('Page size must be at least 1').max(50, 'Page size cannot exceed 50').default(20),
-  sort: z.enum(['price_asc', 'price_desc', 'rating_desc', 'newest']).default('newest'),
+  page: z.coerce.number().int('Page must be an integer').positive('Page must be at least 1').default(SEARCH_DEFAULTS.page),
+  pageSize: z.coerce.number().int('Page size must be an integer').positive('Page size must be at least 1').max(50, 'Page size cannot exceed 50').default(SEARCH_DEFAULTS.pageSize),
+  sort: z.enum(LISTING_SORTS).default(SEARCH_DEFAULTS.sort),
 })
 .refine(
   (data) => {

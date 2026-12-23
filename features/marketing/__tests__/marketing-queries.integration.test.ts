@@ -30,8 +30,12 @@ let mockFeaturedError: unknown = null
 let mockCount: number | null = null
 let mockCountError: unknown = null
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(() => ({
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+}))
+
+vi.mock('@/lib/supabase/public', () => ({
+  createPublicClient: vi.fn(() => ({
     from: vi.fn((table: string) => {
       if (table === 'listings') return mockCountBuilder
       return mockFeaturedBuilder
@@ -67,6 +71,7 @@ describe('getFeaturedListings', () => {
     mockFeaturedData = [{
       id: '1',
       title: 'Studio A',
+      booking_mode: 'instant',
       price_cents: 5000,
       location: 'Portland',
       images: ['https://example.com/a.jpg'],
@@ -81,6 +86,7 @@ describe('getFeaturedListings', () => {
       expect.objectContaining({
         id: '1',
         title: 'Studio A',
+        booking_mode: 'instant',
         price_cents: 5000,
         location: 'Portland',
         images: ['https://example.com/a.jpg'],
@@ -94,6 +100,7 @@ describe('getFeaturedListings', () => {
     mockFeaturedData = [{
       id: '1',
       title: 'Studio A',
+      booking_mode: 'instant',
       price_cents: 5000,
       location: 'Portland',
       images: [],
@@ -111,6 +118,7 @@ describe('getFeaturedListings', () => {
     mockFeaturedData = [{
       id: '1',
       title: 'Studio A',
+      booking_mode: 'instant',
       price_cents: 5000,
       location: 'Portland',
       created_at: new Date().toISOString(),
@@ -122,8 +130,8 @@ describe('getFeaturedListings', () => {
 
   it('orders by created_at descending and limits to the requested count', async () => {
     mockFeaturedData = [
-      { id: '1', title: 'Oldest', price_cents: 1000, location: 'A', images: [], created_at: '2026-01-01T00:00:00Z' },
-      { id: '2', title: 'Newest', price_cents: 2000, location: 'B', images: [], created_at: '2026-01-02T00:00:00Z' },
+      { id: '1', title: 'Oldest', price_cents: 1000, location: 'A', images: [], booking_mode: 'instant', created_at: '2026-01-01T00:00:00Z' },
+      { id: '2', title: 'Newest', price_cents: 2000, location: 'B', images: [], booking_mode: 'instant', created_at: '2026-01-02T00:00:00Z' },
     ]
 
     await getFeaturedListings(5)
@@ -188,10 +196,10 @@ describe('getCategoryCounts', () => {
     expect(statusCalls.every(([, value]) => value === 'published')).toBe(true)
   })
 
-  it('returns 0 for a category when its count query errors', async () => {
+  it('returns 0 for every category when a count query errors', async () => {
     mockCountError = { code: 'PGRST301', message: 'permission denied' }
 
     const results = await getCategoryCounts()
-    expect(results['photography-studio']).toBe(0)
+    expect(Object.values(results).every((n) => n === 0)).toBe(true)
   })
 })

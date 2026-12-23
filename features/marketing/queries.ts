@@ -1,71 +1,104 @@
-import { createClient } from '@/lib/supabase/server'
+import { unstable_cache } from 'next/cache'
+import { createPublicClient } from '@/lib/supabase/public'
 import { CATEGORY_OPTIONS } from '@/lib/constants/categories'
+import { HOMEPAGE_LISTINGS_TAG } from '@/lib/constants/listings'
 import type { ListingSearchResult } from '@/features/listings/types'
+import { SEARCH_COLUMNS, toListingSearchResult } from '@/features/listings/queries'
+
+// Homepage data is identical for every visitor, so it is cached and shared
+// (ARCHITECTURE.md §13). An entry is refreshed in two ways:
+//   - The listing actions expire HOMEPAGE_LISTINGS_TAG after a successful
+//     write, so the next visit waits for fresh data.
+//   - Other changes, such as a new review, rely on `revalidate`. Once an entry
+//     is over 60 seconds old, the next visit still gets it, whatever its age,
+//     and refreshes it in the background for the visits after that.
+//
+// The cached functions use the anonymous client only and THROW on a database
+// error: unstable_cache does not store a rejected call, so a failure is never
+// cached. The exported wrappers catch, log and fall back to the empty value.
+//
+// supabase-js calls fetch() without cache options, which Next.js 16 does not
+// cache, so there is no second cache underneath.
+
+const CACHE_OPTIONS = { revalidate: 60, tags: [HOMEPAGE_LISTINGS_TAG] }
+
+const loadFeaturedListings = unstable_cache(
+  async (limit: number): Promise<ListingSearchResult[]> => {
+    const supabase = createPublicClient()
+
+    const { data, error } = await supabase
+      .from('published_listings_with_rating')
+      .select(SEARCH_COLUMNS)
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+
+    if (error) {
+      throw new Error(`featured listings: ${error.code ?? ''} ${error.message}`)
+    }
+
+    // The cache stores JSON, so return plain data only.
+    return (data || []).map(toListingSearchResult)
+  },
+  ['marketing-featured-listings'],
+  CACHE_OPTIONS,
+)
+
+const loadCategoryCounts = unstable_cache(
+  async (): Promise<Record<string, number>> => {
+    const supabase = createPublicClient()
+
+    const entries = await Promise.all(
+      CATEGORY_OPTIONS.map(async ({ value }) => {
+        const { count, error } = await supabase
+          .from('listings')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'published')
+          .eq('category', value)
+
+        if (error) {
+          throw new Error(`category count ${value}: ${error.code ?? ''} ${error.message}`)
+        }
+        return [value, count ?? 0] as const
+      }),
+    )
+
+    return Object.fromEntries(entries)
+  },
+  ['marketing-category-counts'],
+  CACHE_OPTIONS,
+)
 
 /**
  * Fetch the most recent published listings for the homepage "Featured Spaces"
- * section. Reads from the `published_listings_with_rating` view so ratings and
- * review counts are real (the view only includes published listings).
+ * section, as a signed-out visitor sees them. Reads from the
+ * `published_listings_with_rating` view so ratings and review counts are real.
+ * Cached per `limit`; see the top of this file for when it refreshes.
  */
 export async function getFeaturedListings(limit = 8): Promise<ListingSearchResult[]> {
-  const supabase = await createClient()
-
-  const { data, error } = await supabase
-    .from('published_listings_with_rating')
-    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode')
-    .eq('status', 'published')
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
-  if (error) {
+  try {
+    return await loadFeaturedListings(limit)
+  } catch (error) {
     console.error('[getFeaturedListings] Error fetching featured listings:', {
-      code: error.code,
-      message: error.message,
+      message: error instanceof Error ? error.message : String(error),
     })
     return []
   }
-
-  return (data || []).map(row => ({
-    id: row.id,
-    title: row.title,
-    price_cents: row.price_cents,
-    location: row.location,
-    images: row.images || [],
-    avg_rating: Number(row.avg_rating ?? 0),
-    review_count: Number(row.review_count ?? 0),
-    booking_mode: row.booking_mode ?? undefined,
-  }))
 }
 
 /**
  * Fetch the count of published listings per category for the homepage
- * "Browse by Category" section. Only published listings count: the status
- * filter is what excludes drafts and archived listings, since a signed-in buyer
- * can also read the unpublished listings they booked.
+ * "Browse by Category" section. Only published listings count. Cached; see
+ * the top of this file for when it refreshes. If any count fails every category
+ * reports 0 and nothing is cached.
  */
 export async function getCategoryCounts(): Promise<Record<string, number>> {
-  const supabase = await createClient()
-
-  const counts: Record<string, number> = {}
-
-  for (const { value } of CATEGORY_OPTIONS) {
-    const { count, error } = await supabase
-      .from('listings')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'published')
-      .eq('category', value)
-
-    if (error) {
-      console.error(`[getCategoryCounts] Error counting category ${value}:`, {
-        code: error.code,
-        message: error.message,
-      })
-      counts[value] = 0
-      continue
-    }
-
-    counts[value] = count ?? 0
+  try {
+    return await loadCategoryCounts()
+  } catch (error) {
+    console.error('[getCategoryCounts] Error counting categories:', {
+      message: error instanceof Error ? error.message : String(error),
+    })
+    return Object.fromEntries(CATEGORY_OPTIONS.map(({ value }) => [value, 0]))
   }
-
-  return counts
 }

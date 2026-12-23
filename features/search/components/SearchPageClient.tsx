@@ -1,109 +1,82 @@
 'use client'
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { SearchFilters } from './SearchFilters'
 import { Button } from '@/components/ui/Button'
 import { ListingsGrid } from './ListingsGrid'
+import { toSearchQuery } from '../filters'
+import { SEARCH_DEFAULTS } from '@/lib/constants/listings'
 import type { PaginatedListingsResponse, ListingSearchParams } from '@/features/listings/types'
 
 interface SearchPageClientProps {
-  initialData: PaginatedListingsResponse
-  initialFilters: ListingSearchParams
+  results: PaginatedListingsResponse
+  /** The filters the server used for `results`, parsed from the URL. */
+  filters: ListingSearchParams
+  /** The search itself failed, so `results` says nothing about what exists. */
+  failed: boolean
 }
 
-export function SearchPageClient({
-  initialData,
-  initialFilters,
-}: SearchPageClientProps) {
+/**
+ * The URL is the only source of truth: every change is a navigation, and the
+ * server renders the matching results.
+ */
+export function SearchPageClient({ results, filters, failed }: SearchPageClientProps) {
   const router = useRouter()
-  const [results, setResults] = useState(initialData)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [filtersKey, setFiltersKey] = useState(0)
-  const currentFilters = useRef<ListingSearchParams>(initialFilters)
-  const abortRef = useRef<AbortController | null>(null)
+  const [isPending, startTransition] = useTransition()
   const resultsRef = useRef<HTMLElement>(null)
 
-  const fetchResults = useCallback(
-    async (filters: ListingSearchParams) => {
-      currentFilters.current = filters
-      abortRef.current?.abort()
-      const controller = new AbortController()
-      abortRef.current = controller
-      const isStale = () => abortRef.current !== controller
-      setIsLoading(true)
-      setError(null)
+  // SearchFilters owns what is being typed. A new key remounts it with `initial`.
+  const [form, setForm] = useState<{ key: number; initial: ListingSearchParams }>({
+    key: 0,
+    initial: filters,
+  })
 
-      try {
-        const params = new URLSearchParams()
-        Object.entries(filters).forEach(([key, value]) => {
-          if (value !== undefined && value !== null && value !== '') {
-            params.set(key, String(value))
-          }
-        })
+  // The query this component last navigated to. Once nothing is pending, any
+  // other query came from outside (Back, Forward, a link), so the inputs must
+  // follow it. State rather than a ref, because it is read while rendering.
+  const query = toSearchQuery(filters)
+  const [lastQuery, setLastQuery] = useState(query)
+  if (!isPending && query !== lastQuery) {
+    setLastQuery(query)
+    setForm({ key: form.key + 1, initial: filters })
+  }
 
-        router.push(`/search?${params.toString()}`, { scroll: false })
-
-        const response = await fetch(`/api/listings?${params.toString()}`, {
-          signal: controller.signal,
-        })
-
-        if (isStale()) return
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch listings')
-        }
-
-        const data: PaginatedListingsResponse = await response.json()
-        if (isStale()) return
-        setResults(data)
-      } catch (err) {
-        if (isStale() || (err instanceof DOMException && err.name === 'AbortError')) {
-          return
-        }
-        console.error('Search error:', err)
-        setError('Failed to load listings. Please try again.')
-      } finally {
-        if (!isStale()) setIsLoading(false)
-      }
+  const navigate = useCallback(
+    (next: ListingSearchParams) => {
+      const nextQuery = toSearchQuery(next)
+      setLastQuery(nextQuery)
+      startTransition(() =>
+        router.push(nextQuery ? `/search?${nextQuery}` : '/search', { scroll: false })
+      )
     },
     [router]
   )
 
-  const handleFilterChange = useCallback(
-    (filters: ListingSearchParams) => {
-      fetchResults(filters)
-    },
-    [fetchResults]
-  )
+  const handlePageChange = (page: number) => {
+    // Pagination is hidden while pending, so `filters` is what is on screen.
+    navigate({ ...filters, page })
 
-  const handlePageChange = useCallback(
-    (newPage: number) => {
-      fetchResults({ ...currentFilters.current, page: newPage })
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+  }
 
-      const reduceMotion =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
-    },
-    [fetchResults]
-  )
-
-  const handleReset = useCallback(() => {
-    setFiltersKey((k) => k + 1)
+  const handleReset = () => {
+    setForm({ key: form.key + 1, initial: SEARCH_DEFAULTS })
     resultsRef.current?.focus()
-    fetchResults({ sort: 'newest', page: 1 })
-  }, [fetchResults])
+    navigate(SEARCH_DEFAULTS)
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
       <aside className="lg:col-span-1">
         <div className="sticky top-20">
           <SearchFilters
-            key={filtersKey}
-            initialFilters={filtersKey ? { sort: 'newest', page: 1 } : initialFilters}
-            onFilterChange={handleFilterChange}
+            key={form.key}
+            initialFilters={form.initial}
+            onFilterChange={navigate}
           />
         </div>
       </aside>
@@ -114,26 +87,26 @@ export function SearchPageClient({
         aria-label="Search results"
         className="lg:col-span-3 outline-none"
       >
-        {error && (
-          <div className="mb-6 p-4 bg-danger/10 border border-danger rounded-lg">
-            <p className="text-danger font-medium">{error}</p>
+        {failed && !isPending ? (
+          <div role="alert" className="mb-6 p-4 bg-danger/10 border border-danger rounded-lg">
+            <p className="text-danger font-medium">Failed to load listings. Please try again.</p>
             <Button
               variant="secondary"
               size="sm"
               className="mt-2"
-              onClick={() => fetchResults({ ...currentFilters.current })}
+              onClick={() => startTransition(() => router.refresh())}
             >
               Try again
             </Button>
           </div>
+        ) : (
+          <ListingsGrid
+            results={results}
+            isLoading={isPending}
+            onPageChange={handlePageChange}
+            onReset={handleReset}
+          />
         )}
-
-        <ListingsGrid
-          results={results}
-          isLoading={isLoading}
-          onPageChange={handlePageChange}
-          onReset={handleReset}
-        />
       </section>
     </div>
   )

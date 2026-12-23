@@ -64,6 +64,14 @@ jobs:
             exit 1
           fi
 
+      # The committed types must match a database built from the migrations.
+      # The generator's progress messages go to stderr, so only the types reach
+      # the file.
+      - name: Check generated database types
+        run: |
+          npm run db:types
+          git diff --exit-code lib/supabase/database.types.ts
+
       # The tests fall back to built-in defaults when a variable is missing, so
       # a missing value has to fail here.
       - name: Export Supabase URL and keys
@@ -92,7 +100,7 @@ jobs:
 
       - name: Run integration tests
         run: >-
-          npm run test:integration -- --environment node
+          npm run test:integration --
           --reporter=default --reporter=json
           --outputFile.json="$RUNNER_TEMP/integration.json"
 

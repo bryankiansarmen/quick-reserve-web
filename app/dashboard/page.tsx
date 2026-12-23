@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { CalendarDays, Inbox, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { getCurrentProfile, requireUser } from '@/lib/auth/session'
 import { getBuyerBookings, getSellerBookings } from '@/features/bookings/queries'
 import { BecomeSellerButton } from '@/features/profiles/components/BecomeSellerButton'
 import { Button } from '@/components/ui/Button'
@@ -15,22 +15,11 @@ export const metadata = {
 }
 
 export default async function DashboardPage() {
+  const user = await requireUser()
+  const profile = await getCurrentProfile()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
-  if (!user) {
-    redirect('/login')
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('full_name, roles, avatar_url')
-    .eq('id', user.id)
-    .single()
-
-  const isSeller = profile?.roles?.includes('seller') ?? false
+  const isSeller = profile?.roles.includes('seller') ?? false
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'there'
 
   const [{ upcoming }, sellerBookings] = await Promise.all([

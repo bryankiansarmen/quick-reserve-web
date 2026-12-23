@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { searchListings } from '@/features/listings/queries'
 import { searchQuerySchema } from '@/features/listings/validation'
+import { apiError, logApiError, zodDetails } from '@/lib/api/responses'
 import { createRateLimiter } from '@/lib/utils/rate-limit'
 
 // Rate limiter: 100 requests per minute per IP
@@ -51,23 +52,19 @@ export async function GET(request: NextRequest) {
     // Rate limiting check
     const rateLimitResult = await rateLimiter.check(request)
     if (!rateLimitResult.success) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'RATE_LIMIT_EXCEEDED',
-            message: 'Too many requests. Please try again later.',
-          },
-        },
-        {
-          status: 429,
-          headers: {
-            'X-RateLimit-Limit': rateLimitResult.limit.toString(),
-            'X-RateLimit-Remaining': rateLimitResult.remaining.toString(),
-            'X-RateLimit-Reset': rateLimitResult.reset.toString(),
-            'Retry-After': Math.ceil((rateLimitResult.reset * 1000 - Date.now()) / 1000).toString(),
-          },
-        }
+      const response = apiError(
+        'RATE_LIMIT_EXCEEDED',
+        'Too many requests. Please try again later.',
+        429,
       )
+      response.headers.set('X-RateLimit-Limit', rateLimitResult.limit.toString())
+      response.headers.set('X-RateLimit-Remaining', rateLimitResult.remaining.toString())
+      response.headers.set('X-RateLimit-Reset', rateLimitResult.reset.toString())
+      response.headers.set(
+        'Retry-After',
+        Math.ceil((rateLimitResult.reset * 1000 - Date.now()) / 1000).toString(),
+      )
+      return response
     }
 
     // Extract query parameters from URL
@@ -93,43 +90,15 @@ export async function GET(request: NextRequest) {
     // Return successful response
     return NextResponse.json(result, { status: 200 })
   } catch (error) {
-    // Handle Zod validation errors
     if (error instanceof ZodError) {
-      const fieldErrors: Record<string, string[]> = {}
-      for (const issue of error.issues) {
-        const path = issue.path.join('.')
-        if (!fieldErrors[path]) {
-          fieldErrors[path] = []
-        }
-        fieldErrors[path].push(issue.message)
-      }
-
-      return NextResponse.json(
-        {
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Invalid query parameters',
-            details: fieldErrors,
-          },
-        },
-        { status: 400 },
-      )
+      return apiError('VALIDATION_ERROR', 'Invalid query parameters', 400, zodDetails(error))
     }
 
     // Handle unexpected errors
-    console.error('[GET /api/listings] Unexpected error:', {
+    logApiError('listings_search_unexpected', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      timestamp: new Date().toISOString(),
     })
 
-    return NextResponse.json(
-      {
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'An unexpected error occurred',
-        },
-      },
-      { status: 500 },
-    )
+    return apiError('INTERNAL_ERROR', 'An unexpected error occurred', 500)
   }
 }

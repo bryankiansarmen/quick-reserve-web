@@ -8,6 +8,15 @@ const m = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockGetStripe: vi.fn(),
   mockCancelPaymentIntent: vi.fn(),
+  afterCallbacks: [] as Array<() => unknown>,
+}))
+
+// `after` throws outside a request, so collect its callbacks and run them on demand.
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (callback: () => unknown) => {
+    m.afterCallbacks.push(callback)
+  },
 }))
 
 // No `from`: the route must leave every check to decline_booking().
@@ -22,6 +31,10 @@ vi.mock('@/lib/supabase/server', () => ({
 
 vi.mock('@/lib/stripe/server', () => ({ getStripe: m.mockGetStripe }))
 
+async function flushAfter() {
+  await Promise.all(m.afterCallbacks.splice(0).map((callback) => callback()))
+}
+
 function decline() {
   const request = new NextRequest(`http://localhost:3000/api/bookings/${BOOKING_ID}`, {
     method: 'PATCH',
@@ -32,6 +45,7 @@ function decline() {
 }
 
 beforeEach(() => {
+  m.afterCallbacks.length = 0
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
   m.mockRpc
@@ -50,6 +64,7 @@ afterEach(() => {
 describe('PATCH /api/bookings/[id] — decline releases the card hold', () => {
   it('cancels the Payment Intent after the decline is saved', async () => {
     const response = await decline()
+    await flushAfter()
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ data: { id: BOOKING_ID, status: 'cancelled' } })
@@ -60,10 +75,36 @@ describe('PATCH /api/bookings/[id] — decline releases the card hold', () => {
     )
   })
 
+  it('replies before the hold is released', async () => {
+    const response = await decline()
+
+    expect(response.status).toBe(200)
+    expect(m.mockCancelPaymentIntent).not.toHaveBeenCalled()
+    expect(m.afterCallbacks).toHaveLength(1)
+    await flushAfter()
+    expect(m.mockCancelPaymentIntent).toHaveBeenCalledWith('pi_test_123')
+  })
+
+  it('logs a throwing Stripe release without failing the callback', async () => {
+    m.mockGetStripe.mockImplementation(() => {
+      throw new Error('stripe misconfigured')
+    })
+
+    const response = await decline()
+    await expect(flushAfter()).resolves.toBeUndefined()
+
+    expect(response.status).toBe(200)
+    const entries = vi.mocked(console.error).mock.calls.map((call) => JSON.parse(call[0] as string))
+    expect(entries).toContainEqual(
+      expect.objectContaining({ event: 'booking_decline_release_failed' }),
+    )
+  })
+
   it('still returns 200 when Stripe rejects the cancellation', async () => {
     m.mockCancelPaymentIntent.mockRejectedValue(new Error('payment_intent_unexpected_state'))
 
     const response = await decline()
+    await flushAfter()
 
     expect(response.status).toBe(200)
     expect((await response.json()).data.status).toBe('cancelled')
@@ -74,6 +115,7 @@ describe('PATCH /api/bookings/[id] — decline releases the card hold', () => {
     m.mockRpc.mockResolvedValue({ data: { stripe_payment_intent_id: null }, error: null })
 
     const response = await decline()
+    await flushAfter()
 
     expect(response.status).toBe(200)
     expect(m.mockGetStripe).not.toHaveBeenCalled()
@@ -90,9 +132,11 @@ describe('PATCH /api/bookings/[id] — decline releases the card hold', () => {
     m.mockRpc.mockResolvedValue({ data: null, error: { code: dbCode, message: 'refused' } })
 
     const response = await decline()
+    await flushAfter()
 
     expect(response.status).toBe(status)
     expect((await response.json()).error.code).toBe(code)
     expect(m.mockCancelPaymentIntent).not.toHaveBeenCalled()
+    expect(m.afterCallbacks).toHaveLength(0)
   })
 })

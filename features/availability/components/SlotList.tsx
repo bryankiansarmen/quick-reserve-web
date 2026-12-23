@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { deleteSlotAction } from '../actions'
-import { formatTimeRange, formatDuration } from '@/features/listings/validation'
+import { formatSlotRange, formatDuration } from '@/lib/utils/time'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import type { AvailabilitySlot } from '@/features/listings/types'
 
@@ -82,7 +82,7 @@ export function SlotList({ slots, listingId }: SlotListProps) {
             {slots.map((slot) => (
               <tr key={slot.id}>
                 <td className="py-3 px-4 text-sm text-slate-900 dark:text-white">
-                  {formatTimeRange(slot.start_time, slot.end_time)}
+                  {formatSlotRange(slot.start_time, slot.end_time)}
                 </td>
                 <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-400">
                   {formatDuration(slot.start_time, slot.end_time)}
@@ -104,7 +104,7 @@ export function SlotList({ slots, listingId }: SlotListProps) {
                     onClick={() => handleDeleteClick(slot.id)}
                     disabled={slot.is_booked}
                     className="text-sm text-red-600 hover:text-red-500 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
-                    aria-label={`Delete slot on ${formatTimeRange(slot.start_time, slot.end_time)}`}
+                    aria-label={`Delete slot on ${formatSlotRange(slot.start_time, slot.end_time)}`}
                     title={slot.is_booked ? 'Cannot delete booked slot' : 'Delete slot'}
                   >
                     Delete

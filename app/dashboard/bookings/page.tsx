@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireUser } from '@/lib/auth/session'
 import { getBuyerBookings } from '@/features/bookings/queries'
 import { BookingCard } from '@/features/bookings/components/BookingCard'
 import { Button } from '@/components/ui/Button'
@@ -23,15 +23,8 @@ export const metadata: Metadata = {
  * page can never surface another user's bookings.
  */
 export default async function BuyerBookingsPage() {
+  const user = await requireUser()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
 
   const { upcoming, past } = await getBuyerBookings(supabase, user.id)
 

@@ -1,5 +1,22 @@
-import { SupabaseClient, PostgrestError } from '@supabase/supabase-js'
-import { Booking, CheckoutBooking, BuyerBookingListItem, BuyerBookingsList, SellerBookingListItem, SellerBookingsList, SellerRequestState, SellerEarnings, SellerEarningsBooking } from './types'
+import type { SupabaseClient, PostgrestError } from '@supabase/supabase-js'
+import type { Database } from '@/lib/supabase/database.types'
+import { narrowForDisplay, narrowOrThrow } from '@/lib/supabase/narrow'
+import { BOOKING_MODES } from '@/lib/constants/listings'
+import { LISTING_STATUSES, type BookingMode } from '@/features/listings/types'
+import {
+  BOOKING_STATUSES,
+  CANCEL_REASONS,
+  CAPTURE_METHODS,
+  SELLER_EARNING_BOOKING_STATUSES,
+  type CheckoutBooking,
+  type BuyerBookingListItem,
+  type BuyerBookingsList,
+  type SellerBookingListItem,
+  type SellerBookingsList,
+  type SellerRequestState,
+  type SellerEarnings,
+  type SellerEarningsBooking,
+} from './types'
 
 export interface VerifiedSlot {
   id: string
@@ -8,11 +25,11 @@ export interface VerifiedSlot {
   listing_title: string
   seller_id: string
   start_time: string
-  booking_mode: 'instant' | 'request'
+  booking_mode: BookingMode
 }
 
 export async function verifySlotAvailability(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   listingId: string,
   slotId: string
 ): Promise<VerifiedSlot | null> {
@@ -38,9 +55,9 @@ export async function verifySlotAvailability(
 
   if (error || !data) return null
 
-  const listing = Array.isArray(data.listing) ? data.listing[0] : data.listing
+  const listing = data.listing
 
-  if (!listing || listing.status !== 'published') return null
+  if (listing.status !== 'published') return null
 
   return {
     id: data.id,
@@ -49,12 +66,14 @@ export async function verifySlotAvailability(
     listing_title: listing.title,
     seller_id: listing.seller_id,
     start_time: data.start_time,
-    booking_mode: listing.booking_mode,
+    // Stripe is called next, so an unknown mode must stop here and not
+    // become an immediate charge.
+    booking_mode: narrowOrThrow(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
   }
 }
 
 export async function createPendingBooking(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   booking: {
     listing_id: string
     buyer_id: string
@@ -63,7 +82,7 @@ export async function createPendingBooking(
     amount_cents: number
     capture_method: 'automatic' | 'manual'
   }
-): Promise<{ data: Booking | null; error: PostgrestError | null }> {
+): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
   const { data, error } = await supabase
     .from('bookings')
     .insert({
@@ -75,10 +94,10 @@ export async function createPendingBooking(
       amount_cents: booking.amount_cents,
       capture_method: booking.capture_method,
     })
-    .select()
+    .select('id')
     .single()
 
-  return { data: data as Booking | null, error }
+  return { data, error }
 }
 
 /**
@@ -97,7 +116,7 @@ export async function createPendingBooking(
  * checkout page (order summary + payment intent binding).
  */
 export async function getCheckoutBooking(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   bookingId: string,
   userId: string,
 ): Promise<CheckoutBooking | null> {
@@ -139,25 +158,28 @@ export async function getCheckoutBooking(
 
   if (error || !data) return null
 
-  const slot = Array.isArray(data.slot) ? data.slot[0] : data.slot
-  const listing = Array.isArray(data.listing) ? data.listing[0] : data.listing
-  const seller = Array.isArray(listing?.seller) ? listing.seller[0] : listing?.seller
+  const slot = data.slot
+  const listing = data.listing
+  const seller = listing?.seller
 
   if (!slot || !listing || !seller) return null
 
   return {
     booking: {
       id: data.id,
-      status: data.status,
+      status: narrowForDisplay(BOOKING_STATUSES, data.status, 'bookings.status'),
       stripe_payment_intent_id: data.stripe_payment_intent_id,
       amount_cents: data.amount_cents,
       created_at: data.created_at,
       confirmed_at: data.confirmed_at,
-      capture_method: data.capture_method,
+      capture_method: narrowForDisplay(CAPTURE_METHODS, data.capture_method, 'bookings.capture_method'),
       authorized_at: data.authorized_at,
       respond_by: data.respond_by,
       accepted_at: data.accepted_at,
-      cancel_reason: data.cancel_reason,
+      cancel_reason:
+        data.cancel_reason === null
+          ? null
+          : narrowForDisplay(CANCEL_REASONS, data.cancel_reason, 'bookings.cancel_reason'),
     },
     listing: {
       id: listing.id,
@@ -165,8 +187,8 @@ export async function getCheckoutBooking(
       image: Array.isArray(listing.images) && listing.images.length > 0
         ? listing.images[0]
         : null,
-      booking_mode: listing.booking_mode,
-      status: listing.status,
+      booking_mode: narrowForDisplay(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
+      status: narrowForDisplay(LISTING_STATUSES, listing.status, 'listings.status'),
     },
     slot: {
       id: slot.id,
@@ -194,7 +216,7 @@ export async function getCheckoutBooking(
  * renders its empty state rather than crashing on a transient DB hiccup.
  */
 export async function getBuyerBookings(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<BuyerBookingsList> {
   const { data, error } = await supabase
@@ -239,8 +261,8 @@ export async function getBuyerBookings(
   const past: BuyerBookingListItem[] = []
 
   for (const row of data || []) {
-    const slot = Array.isArray(row.slot) ? row.slot[0] : row.slot
-    const listing = Array.isArray(row.listing) ? row.listing[0] : row.listing
+    const slot = row.slot
+    const listing = row.listing
     if (!slot || !listing) continue
 
     const slotInFuture = new Date(slot.start_time) >= now
@@ -248,18 +270,15 @@ export async function getBuyerBookings(
 
     const item: BuyerBookingListItem = {
       id: row.id,
-      status: row.status,
+      status: narrowForDisplay(BOOKING_STATUSES, row.status, 'bookings.status'),
       amount_cents: row.amount_cents,
       created_at: row.created_at,
-      capture_method: row.capture_method,
+      capture_method: narrowForDisplay(CAPTURE_METHODS, row.capture_method, 'bookings.capture_method'),
       authorized_at: row.authorized_at,
       respond_by: row.respond_by,
       accepted_at: row.accepted_at,
-      // reviews.booking_id is UNIQUE, so PostgREST embeds a single object
-      // (one-to-one) rather than an array. Handle both shapes defensively.
-      has_review: Array.isArray(row.reviews)
-        ? row.reviews.length > 0
-        : Boolean(row.reviews),
+      // reviews.booking_id is UNIQUE, so the embed is a single object or null.
+      has_review: row.reviews !== null,
       // Mirrors the cancellation business rule (pending/confirmed, slot not
       // started) so the card can decide to show the cancel control without
       // reading the clock during render.
@@ -349,7 +368,7 @@ function isPaymentIncomplete(row: {
  * renders its empty state rather than crashing on a transient DB hiccup.
  */
 export async function getSellerBookings(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<SellerBookingsList> {
   const { data, error } = await supabase
@@ -398,14 +417,14 @@ export async function getSellerBookings(
   const other: SellerBookingListItem[] = []
 
   for (const row of data || []) {
-    const slot = Array.isArray(row.slot) ? row.slot[0] : row.slot
-    const listing = Array.isArray(row.listing) ? row.listing[0] : row.listing
-    const buyer = Array.isArray(row.buyer) ? row.buyer[0] : row.buyer
+    const slot = row.slot
+    const listing = row.listing
+    const buyer = row.buyer
     if (!slot || !listing || !buyer) continue
 
     const item: SellerBookingListItem = {
       id: row.id,
-      status: row.status,
+      status: narrowForDisplay(BOOKING_STATUSES, row.status, 'bookings.status'),
       amount_cents: row.amount_cents,
       created_at: row.created_at,
       request_state: sellerRequestState(row),
@@ -469,7 +488,7 @@ export async function getSellerBookings(
  * page renders its empty state rather than crashing on a transient DB hiccup.
  */
 export async function getSellerEarnings(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<SellerEarnings> {
   const { data, error } = await supabase
@@ -512,16 +531,16 @@ export async function getSellerEarnings(
   let total_cents = 0
 
   for (const row of data || []) {
-    const slot = Array.isArray(row.slot) ? row.slot[0] : row.slot
-    const listing = Array.isArray(row.listing) ? row.listing[0] : row.listing
-    const buyer = Array.isArray(row.buyer) ? row.buyer[0] : row.buyer
+    const slot = row.slot
+    const listing = row.listing
+    const buyer = row.buyer
     if (!slot || !listing || !buyer) continue
 
     total_cents += row.amount_cents
 
     bookings.push({
       id: row.id,
-      status: row.status,
+      status: narrowForDisplay(SELLER_EARNING_BOOKING_STATUSES, row.status, 'bookings.status'),
       amount_cents: row.amount_cents,
       created_at: row.created_at,
       listing: {

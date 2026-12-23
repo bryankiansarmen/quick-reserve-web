@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { CalendarCheck } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentProfile, getCurrentUser } from '@/lib/auth/session'
 import { THEME_COOKIE, parseTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/Button'
 import { NavLinks, type NavLinkItem } from './NavLinks'
@@ -17,23 +17,12 @@ import { ThemeToggle } from './ThemeToggle'
  * A persistent search bar (DESIGN_SYSTEM §9) is deferred until Task 8's filter model.
  */
 export async function Header() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   const initialTheme = parseTheme((await cookies()).get(THEME_COOKIE)?.value)
 
-  let profile: { full_name: string | null; avatar_url: string | null; roles: string[] | null } | null = null
-  if (user) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('full_name, avatar_url, roles')
-      .eq('id', user.id)
-      .single()
-    profile = data
-  }
+  const profile = await getCurrentProfile()
 
-  const isSeller = profile?.roles?.includes('seller') ?? false
+  const isSeller = profile?.roles.includes('seller') ?? false
   const links: NavLinkItem[] = [{ href: '/search', label: 'Browse spaces' }]
   if (user) links.push({ href: '/dashboard', label: 'Dashboard' })
 

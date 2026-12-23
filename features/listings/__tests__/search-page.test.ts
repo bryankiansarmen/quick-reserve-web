@@ -6,7 +6,7 @@ import type { ListingSearchParams } from '../types'
 type MockData = Record<string, unknown>
 
 const chainMethods = [
-  'select', 'eq', 'neq', 'ilike', 'gte', 'lte', 'in',
+  'select', 'eq', 'neq', 'ilike', 'gte', 'lt', 'lte', 'in',
   'order', 'range', 'limit', 'single', 'maybeSingle',
 ] as const
 type ChainMethodName = (typeof chainMethods)[number]
@@ -57,8 +57,26 @@ beforeEach(() => {
 })
 
 describe('searchListings — mocked Supabase', () => {
+  it('passes an unknown booking_mode through and keeps the other rows', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockListingsData = [
+      { id: '1', title: 'A', price_cents: 1000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 2000, location: 'NY', images: [], booking_mode: 'hybrid', created_at: new Date().toISOString() },
+    ]
+    mockListingsCount = 2
+
+    const results = await searchListings({ sort: 'newest', page: 1 })
+
+    expect(results.data.map((l) => l.booking_mode)).toEqual(['instant', 'hybrid'])
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Unexpected column value'),
+      { column: 'listings.booking_mode', value: 'hybrid' },
+    )
+    errorSpy.mockRestore()
+  });
+
   it('returns paginated results with correct structure', async () => {
-    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() }]
+    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() }]
     mockListingsCount = 1
 
     const filters: ListingSearchParams = { sort: 'newest', page: 1 }
@@ -83,6 +101,7 @@ describe('searchListings — mocked Supabase', () => {
       price_cents: 5000,
       location: 'LA',
       images: ['img.jpg'],
+      booking_mode: 'request',
       created_at: new Date().toISOString(),
     }]
     mockListingsCount = 1
@@ -103,9 +122,9 @@ describe('searchListings — mocked Supabase', () => {
 
   it('respects pageSize parameter', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 1000, location: 'LA', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 2000, location: 'NY', images: [], created_at: new Date().toISOString() },
-      { id: '3', title: 'C', price_cents: 3000, location: 'SF', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 1000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 2000, location: 'NY', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '3', title: 'C', price_cents: 3000, location: 'SF', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 3
 
@@ -140,8 +159,8 @@ describe('searchListings — mocked Supabase', () => {
 
   it('filters by price range correctly', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 7500, location: 'NY', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 7500, location: 'NY', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 2
 
@@ -156,8 +175,8 @@ describe('searchListings — mocked Supabase', () => {
 
   it('respects sort order', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 10000, location: 'NY', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 10000, location: 'NY', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 2
 
@@ -178,8 +197,8 @@ describe('searchListings — mocked Supabase', () => {
 
   it('handles location filter with ILIKE search', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'Los Angeles', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 10000, location: 'Los Gatos', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'Los Angeles', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 10000, location: 'Los Gatos', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 2
 
@@ -204,7 +223,7 @@ describe('searchListings — mocked Supabase', () => {
 
   it('combines multiple filters correctly', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'Las Vegas', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'Las Vegas', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 1
 
@@ -227,7 +246,7 @@ describe('searchListings — mocked Supabase', () => {
   })
 
   it('returns placeholder ratings (0) until reviews table is populated', async () => {
-    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() }]
+    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() }]
     mockListingsCount = 1
 
     const filters: ListingSearchParams = { sort: 'newest', page: 1 }
@@ -263,5 +282,57 @@ describe('searchListings — mocked Supabase', () => {
     const results = await searchListings(filters)
 
     expect(Array.isArray(results.data)).toBe(true)
+
+    // Only listings with a free slot in [00:00 UTC, next 00:00 UTC) are kept.
+    const nextDay = new Date(Date.parse(`${dateString}T00:00:00Z`) + 24 * 60 * 60 * 1000)
+    expect(mockListingsBuilder.select).toHaveBeenCalledWith(
+      expect.stringContaining('availability_slots!availability_slots_listing_id_fkey!inner'),
+      { count: 'exact' },
+    )
+    expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.is_booked', false)
+    expect(mockListingsBuilder.gte).toHaveBeenCalledWith(
+      'availability_slots.start_time',
+      `${dateString}T00:00:00.000Z`,
+    )
+    expect(mockListingsBuilder.lt).toHaveBeenCalledWith(
+      'availability_slots.start_time',
+      nextDay.toISOString(),
+    )
+  })
+
+  it('does not join slots when there is no date', async () => {
+    await searchListings({ sort: 'newest', page: 1 })
+
+    expect(mockListingsBuilder.select).toHaveBeenCalledWith(
+      expect.not.stringContaining('availability_slots'),
+      { count: 'exact' },
+    )
+    expect(mockListingsBuilder.lt).not.toHaveBeenCalled()
+  })
+
+  function answerWithError(code: string, count: number | null) {
+    const response = { data: null, error: { code, message: 'nope' }, count }
+    mockListingsBuilder.then = (resolve) => {
+      resolve(response)
+      return Promise.resolve(response)
+    }
+  }
+
+  it.each([
+    [2, 2],
+    [null, 0],
+  ])('returns an empty page past the last one (count %s)', async (count, total) => {
+    answerWithError('PGRST103', count)
+    await expect(searchListings({ page: 9, pageSize: 5 })).resolves.toEqual({
+      data: [],
+      pagination: { page: 9, pageSize: 5, total },
+    })
+  })
+
+  it('still throws on any other error', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    answerWithError('PGRST100', null)
+    await expect(searchListings({})).rejects.toThrow('Failed to search listings')
+    spy.mockRestore()
   })
 })
