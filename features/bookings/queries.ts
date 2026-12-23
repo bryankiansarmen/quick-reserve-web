@@ -411,6 +411,7 @@ export async function getSellerBookings(
       request_state: sellerRequestState(row),
       payment_incomplete: isPaymentIncomplete(row),
       respond_by: row.respond_by,
+      can_retry_payment: new Date(slot.start_time) >= now,
       can_cancel: new Date(slot.start_time) >= now && row.status !== 'cancelled' && row.status !== 'completed',
       listing: {
         id: listing.id,

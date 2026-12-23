@@ -117,6 +117,7 @@ export function SellerBookingCard({ booking }: SellerBookingCardProps) {
                 <AcceptDeclineActions
                   bookingId={booking.id}
                   confirming={requestState === 'confirming'}
+                  canRetry={booking.can_retry_payment}
                 />
               </div>
             )}

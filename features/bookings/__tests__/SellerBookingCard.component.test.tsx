@@ -24,6 +24,7 @@ function makeBooking(
     // Default mirrors the data layer: pending/confirmed bookings with a
     // future slot are cancellable. Tests override it to model started slots.
     can_cancel: status === 'pending' || status === 'confirmed',
+    can_retry_payment: true,
     listing: {
       id: '550e8400-e29b-41d4-a716-446655440001',
       title: 'Sunlit Photography Studio',
@@ -101,6 +102,52 @@ describe('SellerBookingCard Component', () => {
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
     // Cancel is unchanged
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+  })
+
+  it('keeps "Confirming payment" but offers no Try again once the slot has started', () => {
+    render(
+      <SellerBookingCard
+        booking={makeBooking({ request_state: 'confirming', can_retry_payment: false, can_cancel: false })}
+      />,
+      { wrapper: ToastProvider },
+    )
+
+    expect(screen.getByText('Confirming payment')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+
+  it('keeps a failed retry error visible after the slot start removes Try again', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: vi.fn().mockResolvedValue({
+          error: { code: 'SLOT_STARTED', message: 'This slot has already started, so the request can no longer be accepted.' },
+        }),
+      }),
+    )
+    const { rerender } = render(
+      <SellerBookingCard booking={makeBooking({ request_state: 'confirming' })} />,
+      { wrapper: ToastProvider },
+    )
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+
+    rerender(<SellerBookingCard booking={makeBooking({ request_state: 'confirming', can_retry_payment: false })} />)
+
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('already started')
+    vi.unstubAllGlobals()
+  })
+
+  it('still shows Accept and Decline to a host who can answer, whatever can_retry_payment says', () => {
+    render(
+      <SellerBookingCard booking={makeBooking({ request_state: 'awaiting_host', can_retry_payment: false })} />,
+      { wrapper: ToastProvider },
+    )
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
   })
 
   it('hides Accept/Decline when the booking is not a pending request', () => {

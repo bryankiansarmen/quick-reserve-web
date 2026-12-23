@@ -123,9 +123,45 @@ describe('buyers keep access to what they booked', () => {
       expect(error?.code).toBe('42501')
     })
 
-    it("does not give the buyer another user's booking", async () => {
-      const { data } = await other.client.from('bookings').select('id').eq('id', bookingId)
-      expect(data).toEqual([])
+    it("does not show the buyer another user's booking, its slot, or either through the listing", async () => {
+      const otherBooking = await seedBooking({
+        listing_id: listingId,
+        buyer_id: other.user.id,
+        slot_id: otherSlotId,
+        status: 'confirmed',
+        amount_cents: 5000,
+      })
+
+      const { data: bookings } = await buyer.client.from('bookings').select('id')
+      expect(bookings?.map((b) => b.id)).toEqual([bookingId])
+      const { data: direct } = await buyer.client.from('bookings').select('id').eq('id', otherBooking.id)
+      expect(direct).toEqual([])
+      const { data: slot } = await buyer.client.from('availability_slots').select('id').eq('id', otherSlotId)
+      expect(slot).toEqual([])
+
+      const { data: embedded } = await buyer.client
+        .from('listings')
+        .select('id, bookings(id), availability_slots(id)')
+        .eq('id', listingId)
+        .single()
+      expect(embedded?.bookings).toEqual([{ id: bookingId }])
+      expect(embedded?.availability_slots).toEqual([{ id: bookedSlotId }])
+
+      // Leave the shared fixture as it was for the tests after this one.
+      await adminClient().from('bookings').delete().eq('id', otherBooking.id)
+    })
+
+    it('keeps the buyer\'s access after the booking is cancelled', async () => {
+      const { error } = await adminClient().from('bookings').update({ status: 'cancelled' }).eq('id', bookingId)
+      if (error) throw new Error(error.message)
+
+      const { data: listing } = await buyer.client.from('listings').select('id').eq('id', listingId)
+      const { data: slot } = await buyer.client.from('availability_slots').select('id').eq('id', bookedSlotId)
+      expect(listing).toEqual([{ id: listingId }])
+      expect(slot).toEqual([{ id: bookedSlotId }])
+
+      const { error: restore } = await adminClient().from('bookings').update({ status: 'confirmed' }).eq('id', bookingId)
+      if (restore) throw new Error(restore.message)
     })
   })
 

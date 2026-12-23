@@ -29,8 +29,8 @@ vi.mock('@/lib/supabase/server', () => ({
 }))
 vi.mock('@/lib/stripe/server', () => ({ getStripe: m.getStripe }))
 vi.mock('@/components/ui/BackButton', () => ({
-  BackButton: ({ fallbackHref }: { fallbackHref: string }) => (
-    <div data-testid="back-button" data-fallback={fallbackHref} />
+  BackButton: ({ fallbackHref, label }: { fallbackHref: string; label?: string }) => (
+    <div data-testid="back-button" data-fallback={fallbackHref} data-label={label} />
   ),
 }))
 vi.mock('@/features/bookings/queries', () => ({ getCheckoutBooking: m.getCheckoutBooking }))
@@ -261,12 +261,14 @@ describe('pages for a booking whose listing is no longer published', () => {
     mockCheckout({}, 'instant', 'archived')
     render(await openCheckout())
     expect(screen.getByTestId('back-button')).toHaveAttribute('data-fallback', '/dashboard/bookings')
+    expect(screen.getByTestId('back-button')).toHaveAttribute('data-label', 'Back')
   })
 
   it('checkout still sends the back button to a published listing', async () => {
     mockCheckout({}, 'instant', 'published')
     render(await openCheckout())
     expect(screen.getByTestId('back-button')).toHaveAttribute('data-fallback', '/listings/listing-1')
+    expect(screen.getByTestId('back-button')).toHaveAttribute('data-label', 'Back to Listing')
   })
 
   it('success page has no link to the listing', async () => {

@@ -110,6 +110,8 @@ export interface SellerBookingListItem {
   payment_incomplete: boolean
   respond_by: string | null
   can_cancel: boolean
+  /** The slot has not started, so retrying the charge after acceptance can still succeed. */
+  can_retry_payment: boolean
   listing: {
     id: string
     title: string

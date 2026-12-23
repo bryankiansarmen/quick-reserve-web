@@ -101,7 +101,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <BackButton
-          label="Back to Listing"
+          label={listing.status === 'published' ? 'Back to Listing' : 'Back'}
           fallbackHref={
             listing.status === 'published' ? `/listings/${listing.id}` : '/dashboard/bookings'
           }
