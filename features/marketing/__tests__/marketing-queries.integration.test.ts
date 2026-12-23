@@ -30,8 +30,12 @@ let mockFeaturedError: unknown = null
 let mockCount: number | null = null
 let mockCountError: unknown = null
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(() => ({
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+}))
+
+vi.mock('@/lib/supabase/public', () => ({
+  createPublicClient: vi.fn(() => ({
     from: vi.fn((table: string) => {
       if (table === 'listings') return mockCountBuilder
       return mockFeaturedBuilder
@@ -188,10 +192,10 @@ describe('getCategoryCounts', () => {
     expect(statusCalls.every(([, value]) => value === 'published')).toBe(true)
   })
 
-  it('returns 0 for a category when its count query errors', async () => {
+  it('returns 0 for every category when a count query errors', async () => {
     mockCountError = { code: 'PGRST301', message: 'permission denied' }
 
     const results = await getCategoryCounts()
-    expect(results['photography-studio']).toBe(0)
+    expect(Object.values(results).every((n) => n === 0)).toBe(true)
   })
 })
