@@ -1,4 +1,4 @@
-const PLACEHOLDER_IMAGE = '/placeholder-listing.svg'
+export const PLACEHOLDER_IMAGE = '/placeholder-listing.svg'
 
 // Mirrors the `remotePatterns` allowlist in `next.config.ts`. Keep in sync —
 // `next/image` throws for hosts not configured there, so any remote URL must be

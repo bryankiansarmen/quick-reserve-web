@@ -8,7 +8,6 @@ import { BookingSection } from '@/features/listings/components/BookingSection'
 import { SellerInfoCard } from '@/features/listings/components/SellerInfoCard'
 import { ListingCard } from '@/features/listings/components/ListingCard'
 import { CATEGORY_LABELS } from '@/lib/constants/categories'
-import { BackButton } from '@/components/ui/BackButton'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { MapPin, Star } from 'lucide-react'
 
@@ -113,7 +112,6 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
     <div className="pb-24 lg:pb-0">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Navigation */}
-        <BackButton label="Back to Listings" fallbackHref="/search" />
         <Breadcrumb
           items={[
             { label: 'Browse Spaces', href: '/search' },

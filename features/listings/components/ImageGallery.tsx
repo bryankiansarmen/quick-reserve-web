@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect } from 'react'
 import Image from 'next/image'
-import { filterAllowedImages } from '@/lib/utils/image'
+import { filterAllowedImages, PLACEHOLDER_IMAGE } from '@/lib/utils/image'
+import { ImagePlaceholder } from '@/components/ui/ImagePlaceholder'
 
 interface ImageGalleryProps {
   images: string[]
@@ -29,7 +30,7 @@ interface ImageGalleryProps {
 export function ImageGallery({ images, title }: ImageGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0)
   const safeImages = filterAllowedImages(images)
-  const displayImages = safeImages.length > 0 ? safeImages : ['/placeholder-listing.svg']
+  const displayImages = safeImages.length > 0 ? safeImages : [PLACEHOLDER_IMAGE]
   const showThumbnails = displayImages.length > 1
 
   // Navigate to specific image
@@ -71,18 +72,22 @@ export function ImageGallery({ images, title }: ImageGalleryProps) {
     <div className="w-full space-y-4">
       {/* Hero Image */}
       <div
-        className="relative aspect-[16/9] sm:aspect-[4/3] md:aspect-[16/9] bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden"
+        className="relative aspect-[16/9] sm:aspect-[4/3] md:aspect-[16/9] bg-surface-muted rounded-lg overflow-hidden"
         role="img"
         aria-label={`${title} - image ${activeIndex + 1} of ${displayImages.length}`}
       >
-        <Image
-          src={displayImages[activeIndex]}
-          alt={`${title} - view ${activeIndex + 1}`}
-          fill
-          className="object-cover"
-          priority={activeIndex === 0}
-          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, (max-width: 1280px) 50vw, 100vw"
-        />
+        {displayImages[activeIndex] === PLACEHOLDER_IMAGE ? (
+          <ImagePlaceholder />
+        ) : (
+          <Image
+            src={displayImages[activeIndex]}
+            alt={`${title} - view ${activeIndex + 1}`}
+            fill
+            className="object-cover"
+            priority={activeIndex === 0}
+            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, (max-width: 1280px) 50vw, 100vw"
+          />
+        )}
 
         {/* Image counter badge */}
         {showThumbnails && (

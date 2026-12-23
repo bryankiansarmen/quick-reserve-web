@@ -104,7 +104,7 @@ export function SearchFilters({
     <div>
       <Button
         variant="secondary"
-        className="w-full lg:hidden"
+        className="w-full gap-2 lg:hidden"
         aria-expanded={open}
         aria-controls="search-filters"
         onClick={() => setOpen((o) => !o)}
