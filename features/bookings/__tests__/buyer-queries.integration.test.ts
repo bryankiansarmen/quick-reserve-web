@@ -271,6 +271,12 @@ describe('getBuyerBookings', () => {
     expect(item).toBeDefined()
     expect(item!.status).toBe('pending')
     expect(item!.amount_cents).toBe(9900)
+    expect(item).toMatchObject({
+      capture_method: 'automatic',
+      authorized_at: null,
+      respond_by: null,
+      accepted_at: null,
+    })
     expect(item!.listing.id).toBe(listing.id)
     expect(item!.listing.title).toBe('Sunlit Studio')
     expect(item!.listing.location).toBe('Downtown')
@@ -279,6 +285,32 @@ describe('getBuyerBookings', () => {
     expect(item!.slot.start_time).toBe(slot.start_time)
     expect(item!.slot.end_time).toBe(slot.end_time)
     expect(item!.created_at).toBeTruthy()
+  })
+
+  it('returns the card hold and decision fields of a request', async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('hold')
+    const { client: buyerClient, user: buyer } = await signUpBuyer('hold')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
+    const slot = await createSlot(sellerClient, listing.id)
+    const hold = {
+      capture_method: 'manual' as const,
+      authorized_at: '2026-12-23T09:00:00+00:00',
+      respond_by: '2099-12-24T09:00:00+00:00',
+      accepted_at: '2026-12-23T10:00:00+00:00',
+    }
+    const booking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      ...hold,
+    })
+
+    const result = await getBuyerBookings(buyerClient, buyer.id)
+
+    expect(result.upcoming).toHaveLength(1)
+    expect(result.upcoming[0]).toMatchObject({ id: booking.id, ...hold })
   })
 
   it('flags a completed booking with no review as has_review=false', async () => {

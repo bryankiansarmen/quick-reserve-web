@@ -134,6 +134,13 @@ describe('getCheckoutBooking', () => {
     expect(result!.booking.status).toBe('pending')
     expect(result!.booking.amount_cents).toBe(7500)
     expect(result!.booking.confirmed_at).toBeNull()
+    expect(result!.booking).toMatchObject({
+      capture_method: 'automatic',
+      authorized_at: null,
+      respond_by: null,
+      accepted_at: null,
+      cancel_reason: null,
+    })
     expect(result!.booking.stripe_payment_intent_id).toMatch(/^pi_test_co_/)
     expect(result!.listing.id).toBe(listing.id)
     expect(result!.listing.title).toBe(listing.title)
@@ -144,6 +151,44 @@ describe('getCheckoutBooking', () => {
     expect(result!.slot.start_time).toBe(slot.start_time)
     expect(result!.slot.end_time).toBe(slot.end_time)
     expect(result!.seller.full_name).toBe(`Seller denorm`)
+  })
+
+  it('returns the card hold and decision fields of a request', async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('hold')
+    const { client: buyerClient, user: buyer } = await signUpBuyer('hold')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
+    const slot = await createSlot(sellerClient, listing.id)
+    const hold = {
+      capture_method: 'manual' as const,
+      authorized_at: '2026-12-23T09:00:00+00:00',
+      respond_by: '2099-12-24T09:00:00+00:00',
+      accepted_at: '2026-12-23T10:00:00+00:00',
+    }
+    const pending = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      ...hold,
+    })
+    const cancelled = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'cancelled',
+      cancel_reason: 'expired',
+      ...hold,
+    })
+
+    expect((await getCheckoutBooking(buyerClient, pending.id, buyer.id))!.booking).toMatchObject({
+      ...hold,
+      cancel_reason: null,
+    })
+    expect((await getCheckoutBooking(buyerClient, cancelled.id, buyer.id))!.booking).toMatchObject({
+      ...hold,
+      cancel_reason: 'expired',
+    })
   })
 
   it('returns null for a non-existent booking', async () => {

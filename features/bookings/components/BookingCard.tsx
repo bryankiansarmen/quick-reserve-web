@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { formatPrice } from '@/lib/utils/currency'
-import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
+import { formatAvailabilityDate, formatDateTime, formatTimeRange } from '@/lib/utils/time'
 import { isAllowedImageSrc } from '@/lib/utils/image'
 import { ReviewButton } from '@/features/reviews/components/ReviewButton'
 import { CancelBookingButton } from './CancelBookingButton'
@@ -24,7 +24,14 @@ export function BookingCard({ booking }: BookingCardProps) {
   const { listing, slot, status } = booking
 
   const cta =
-    status === 'pending' ? (
+    status === 'pending' && booking.respond_by ? (
+      // A deadline means the card is already held: there is nothing left to pay.
+      <p className="text-sm text-fg-muted">
+        {booking.accepted_at
+          ? 'Host accepted. Confirming your payment…'
+          : `Waiting for host · answer by ${formatDateTime(booking.respond_by)}`}
+      </p>
+    ) : status === 'pending' ? (
       <Link
         href={`/checkout/${booking.id}`}
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2 transition-colors"

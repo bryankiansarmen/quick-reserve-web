@@ -3,11 +3,13 @@
 import { Elements } from '@stripe/react-stripe-js'
 import { getStripePromise } from '@/lib/stripe/client'
 import { CheckoutForm } from './CheckoutForm'
+import type { CaptureMethod } from '../types'
 
 interface CheckoutPageClientProps {
   clientSecret: string
   bookingId: string
   amountCents: number
+  captureMethod: CaptureMethod
 }
 
 /**
@@ -21,6 +23,7 @@ export function CheckoutPageClient({
   clientSecret,
   bookingId,
   amountCents,
+  captureMethod,
 }: CheckoutPageClientProps) {
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8">
@@ -31,7 +34,11 @@ export function CheckoutPageClient({
         stripe={getStripePromise()}
         options={{ clientSecret, appearance: { theme: 'stripe' }, loader: 'auto' }}
       >
-        <CheckoutForm bookingId={bookingId} amountCents={amountCents} />
+        <CheckoutForm
+          bookingId={bookingId}
+          amountCents={amountCents}
+          captureMethod={captureMethod}
+        />
       </Elements>
     </div>
   )

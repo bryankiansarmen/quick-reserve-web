@@ -28,11 +28,14 @@ export const metadata: Metadata = {
  * 1. Require auth (redirect to login with a redirect-back param).
  * 2. Fetch the booking; RLS scopes reads to the owning buyer, so another
  *    user's booking id resolves to null → 404.
- * 3. Retrieve the Payment Intent server-side to obtain the client_secret
+ * 3. Gate on booking state: a paid booking or a recorded card hold redirects to
+ *    the success page; a cancelled booking shows the unavailable state.
+ * 4. Retrieve the Payment Intent server-side to obtain the client_secret
  *    (only the PI id is stored on the booking row).
- * 4. Gate on booking + PI state:
- *    - succeeded PI → redirect to the success page (webhook may lag).
- *    - cancelled PI / cancelled booking → show unavailable state.
+ * 5. Gate on PI state:
+ *    - succeeded or held (requires_capture) PI → redirect to the success page
+ *      (webhook may lag).
+ *    - cancelled PI → show unavailable state.
  *    - otherwise render the Elements form + order summary.
  */
 export default async function CheckoutPage({ params }: CheckoutPageProps) {
@@ -60,7 +63,11 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   }
 
   if (booking.status === 'cancelled') {
-    return <UnavailableState message={cancelledBookingMessage(booking.confirmed_at)} />
+    return <UnavailableState message={cancelledBookingMessage(booking)} />
+  }
+
+  if (booking.authorized_at) {
+    redirect(`/checkout/${bookingId}/success`)
   }
 
   if (!booking.stripe_payment_intent_id) {
@@ -76,7 +83,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     booking.stripe_payment_intent_id,
   )
 
-  if (paymentIntent.status === 'succeeded') {
+  if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'requires_capture') {
     redirect(`/checkout/${bookingId}/success`)
   }
 
@@ -103,11 +110,11 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
           Complete your booking
         </h1>
         {/* Only pending bookings get this far. */}
-        {listing.booking_mode === 'instant' && (
-          <p className="mt-2 text-slate-600 dark:text-slate-400">
-            We hold this slot for 30 minutes. Complete your payment before then to keep it.
-          </p>
-        )}
+        <p className="mt-2 text-slate-600 dark:text-slate-400">
+          {booking.capture_method === 'manual'
+            ? 'Enter your card within 30 minutes to send your request. We place a hold now and charge you only if the host accepts.'
+            : 'We hold this slot for 30 minutes. Complete your payment before then to keep it.'}
+        </p>
 
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Payment form (2 cols on lg) */}
@@ -116,6 +123,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
               clientSecret={paymentIntent.client_secret}
               bookingId={booking.id}
               amountCents={booking.amount_cents}
+              captureMethod={booking.capture_method}
             />
           </div>
 

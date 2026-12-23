@@ -18,19 +18,29 @@ describe('CheckoutForm Component', () => {
   })
 
   it('renders the PaymentElement', () => {
-    render(<CheckoutForm bookingId="booking-1" amountCents={8500} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={8500} captureMethod="automatic" />)
     expect(screen.getByTestId('payment-element')).toBeInTheDocument()
   })
 
   it('shows the formatted price on the submit button', () => {
-    render(<CheckoutForm bookingId="booking-1" amountCents={8500} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={8500} captureMethod="automatic" />)
     expect(screen.getByRole('button', { name: /Pay \$85.00/i })).toBeInTheDocument()
+  })
+
+  it('names the hold, not a payment, for a request to book', async () => {
+    mockConfirmPayment.mockReturnValue(new Promise(() => {}))
+
+    render(<CheckoutForm bookingId="booking-1" amountCents={8500} captureMethod="manual" />)
+    expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Request to book · $85.00 hold' }))
+
+    expect(await screen.findByRole('button', { name: 'Sending request' })).toBeDisabled()
   })
 
   it('submits with correct return_url on success', async () => {
     mockConfirmPayment.mockResolvedValue({ error: null })
 
-    render(<CheckoutForm bookingId="booking-123" amountCents={5000} />)
+    render(<CheckoutForm bookingId="booking-123" amountCents={5000} captureMethod="automatic" />)
     fireEvent.click(screen.getByRole('button', { name: /Pay \$50.00/i }))
 
     await waitFor(() => {
@@ -52,7 +62,7 @@ describe('CheckoutForm Component', () => {
       }),
     )
 
-    render(<CheckoutForm bookingId="booking-1" amountCents={5000} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={5000} captureMethod="automatic" />)
     fireEvent.click(screen.getByRole('button', { name: /Pay \$50.00/i }))
 
     const button = screen.getByRole('button', { name: /Processing payment/i })
@@ -74,7 +84,7 @@ describe('CheckoutForm Component', () => {
       error: { type: 'card_error', code: 'card_declined', message: 'card declined' },
     })
 
-    render(<CheckoutForm bookingId="booking-1" amountCents={5000} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={5000} captureMethod="automatic" />)
     fireEvent.click(screen.getByRole('button', { name: /Pay \$50.00/i }))
 
     await waitFor(() => {
@@ -89,7 +99,7 @@ describe('CheckoutForm Component', () => {
       error: { type: 'card_error', code: 'insufficient_funds', message: 'insufficient' },
     })
 
-    render(<CheckoutForm bookingId="booking-1" amountCents={5000} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={5000} captureMethod="automatic" />)
     fireEvent.click(screen.getByRole('button', { name: /Pay \$50.00/i }))
 
     await waitFor(() => {
@@ -102,7 +112,7 @@ describe('CheckoutForm Component', () => {
       error: { type: 'validation_error', message: 'Invalid CVC.' },
     })
 
-    render(<CheckoutForm bookingId="booking-1" amountCents={5000} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={5000} captureMethod="automatic" />)
     fireEvent.click(screen.getByRole('button', { name: /Pay \$50.00/i }))
 
     await waitFor(() => {
@@ -115,7 +125,7 @@ describe('CheckoutForm Component', () => {
       error: { type: 'card_error', code: 'card_declined', message: 'declined' },
     })
 
-    render(<CheckoutForm bookingId="booking-1" amountCents={5000} />)
+    render(<CheckoutForm bookingId="booking-1" amountCents={5000} captureMethod="automatic" />)
     fireEvent.click(screen.getByRole('button', { name: /Pay \$50.00/i }))
 
     await waitFor(() => {

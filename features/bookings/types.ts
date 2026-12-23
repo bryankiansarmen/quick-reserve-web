@@ -1,5 +1,10 @@
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed'
 
+/** How a booking is charged: at checkout, or on acceptance after a card hold. */
+export type CaptureMethod = 'automatic' | 'manual'
+
+export type CancelReason = 'buyer_cancelled' | 'seller_cancelled' | 'declined' | 'expired'
+
 export interface Booking {
   id: string
   listing_id: string
@@ -37,6 +42,11 @@ export interface CheckoutBooking {
     amount_cents: number
     created_at: string
     confirmed_at: string | null
+    capture_method: CaptureMethod
+    authorized_at: string | null
+    respond_by: string | null
+    accepted_at: string | null
+    cancel_reason: CancelReason | null
   }
   listing: {
     id: string
@@ -59,6 +69,10 @@ export interface BuyerBookingListItem {
   status: BookingStatus
   amount_cents: number
   created_at: string
+  capture_method: CaptureMethod
+  authorized_at: string | null
+  respond_by: string | null
+  accepted_at: string | null
   has_review: boolean
   can_cancel: boolean
   listing: {

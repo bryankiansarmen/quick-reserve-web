@@ -74,6 +74,31 @@ export function formatAvailabilityDate(
 }
 
 /**
+ * Format a single moment, such as a deadline, with its date, time and time zone.
+ * Example: "Monday, July 28 at 9:00 AM UTC"
+ *
+ * @param isoTime ISO 8601 timestamp
+ * @param locale Browser locale string (defaults to 'en-US')
+ * @returns Formatted date and time string
+ */
+export function formatDateTime(isoTime: string, locale = 'en-US'): string {
+  try {
+    const date = new Date(isoTime)
+    const time = new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: locale === 'en-US',
+      timeZoneName: 'short',
+    }).format(date)
+
+    return `${formatAvailabilityDate(isoTime, 'long', locale)} at ${time}`
+  } catch (error) {
+    console.error('[formatDateTime] Error formatting date and time:', error)
+    return 'Date not available'
+  }
+}
+
+/**
  * Group slots by date (YYYY-MM-DD).
  * Returns a Map of date strings to arrays of slots on that date.
  *

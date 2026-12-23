@@ -107,6 +107,11 @@ export async function getCheckoutBooking(
       amount_cents,
       created_at,
       confirmed_at,
+      capture_method,
+      authorized_at,
+      respond_by,
+      accepted_at,
+      cancel_reason,
       slot:availability_slots(
         id,
         start_time,
@@ -143,6 +148,11 @@ export async function getCheckoutBooking(
       amount_cents: data.amount_cents,
       created_at: data.created_at,
       confirmed_at: data.confirmed_at,
+      capture_method: data.capture_method,
+      authorized_at: data.authorized_at,
+      respond_by: data.respond_by,
+      accepted_at: data.accepted_at,
+      cancel_reason: data.cancel_reason,
     },
     listing: {
       id: listing.id,
@@ -189,6 +199,10 @@ export async function getBuyerBookings(
       status,
       amount_cents,
       created_at,
+      capture_method,
+      authorized_at,
+      respond_by,
+      accepted_at,
       slot:availability_slots(
         start_time,
         end_time
@@ -231,6 +245,10 @@ export async function getBuyerBookings(
       status: row.status,
       amount_cents: row.amount_cents,
       created_at: row.created_at,
+      capture_method: row.capture_method,
+      authorized_at: row.authorized_at,
+      respond_by: row.respond_by,
+      accepted_at: row.accepted_at,
       // reviews.booking_id is UNIQUE, so PostgREST embeds a single object
       // (one-to-one) rather than an array. Handle both shapes defensively.
       has_review: Array.isArray(row.reviews)

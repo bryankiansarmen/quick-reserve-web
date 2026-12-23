@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { useStripe, useElements, PaymentElement } from '@stripe/react-stripe-js'
 import { formatPrice } from '@/lib/utils/currency'
 import { Button } from '@/components/ui/Button'
+import type { CaptureMethod } from '../types'
 
 interface CheckoutFormProps {
   bookingId: string
   amountCents: number
+  captureMethod: CaptureMethod
 }
 
 type PaymentState = {
@@ -21,11 +23,13 @@ type PaymentState = {
  * Collects payment via the PaymentElement and confirms the Payment Intent
  * client-side. On success Stripe redirects to the configured return_url
  * (`/checkout/[bookingId]/success`); on failure a Stripe-specific message is
- * shown inline.
+ * shown inline. With manual capture, confirming only places a hold on the card,
+ * so the button must not say "Pay".
  *
  * Styling: Stripe's default appearance is used per product decision.
  */
-export function CheckoutForm({ bookingId, amountCents }: CheckoutFormProps) {
+export function CheckoutForm({ bookingId, amountCents, captureMethod }: CheckoutFormProps) {
+  const isRequest = captureMethod === 'manual'
   const stripe = useStripe()
   const elements = useElements()
   const [state, setState] = useState<PaymentState>({ status: 'idle', error: null })
@@ -77,11 +81,13 @@ export function CheckoutForm({ bookingId, amountCents }: CheckoutFormProps) {
         type="submit"
         disabled={!stripe || !elements}
         loading={state.status === 'processing'}
-        loadingLabel="Processing payment"
+        loadingLabel={isRequest ? 'Sending request' : 'Processing payment'}
         size="lg"
         fullWidth
       >
-        Pay {formatPrice(amountCents)}
+        {isRequest
+          ? `Request to book · ${formatPrice(amountCents)} hold`
+          : `Pay ${formatPrice(amountCents)}`}
       </Button>
 
       <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
