@@ -148,6 +148,9 @@ export async function deleteSlotAction(
     .eq('listing_id', listingId)
 
   if (deleteError) {
+    if (deleteError.code === '23503') {
+      return { errors: { general: ['Cannot delete this slot because it has bookings.'] } }
+    }
     return { errors: { general: [deleteError.message] } }
   }
 
