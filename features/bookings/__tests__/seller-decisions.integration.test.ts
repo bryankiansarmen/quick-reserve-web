@@ -1,0 +1,309 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { SupabaseClient, User } from '@supabase/supabase-js'
+import {
+  adminClient,
+  anonClient,
+  createListing,
+  createSlot,
+  seedBooking,
+  signUpUser,
+} from '@/tests/helpers/supabase'
+
+/**
+ * accept_booking(), decline_booking() and the reason cancel_booking() records.
+ *
+ * Unanswered requests past their deadline are seeded right before the call
+ * under test, because run_booking_lifecycle() also runs from pg_cron and
+ * cancels them.
+ */
+
+const MINUTE_MS = 60 * 1000
+const HOUR = 60
+const DAY = 24 * HOUR
+const admin = adminClient()
+
+type SeedFields = Partial<Parameters<typeof seedBooking>[0]>
+type Decision = 'accept_booking' | 'decline_booking' | 'cancel_booking'
+
+let seller: { client: SupabaseClient; user: User }
+let otherSeller: { client: SupabaseClient; user: User }
+let buyer: { client: SupabaseClient; user: User }
+
+beforeAll(async () => {
+  seller = await signUpUser('sd-seller')
+  otherSeller = await signUpUser('sd-other-seller')
+  buyer = await signUpUser('sd-buyer')
+  await createListing(otherSeller.client, otherSeller.user.id)
+})
+
+afterAll(async () => {
+  const users = [seller, otherSeller, buyer].filter(Boolean)
+  // Bookings reference profiles and listings without a cascade, so they must
+  // go first or deleting the users fails.
+  await admin
+    .from('bookings')
+    .delete()
+    .in('buyer_id', users.map(({ user }) => user.id))
+  for (const { user } of users) {
+    await admin.auth.admin.deleteUser(user.id)
+  }
+})
+
+/** ISO timestamp this many minutes from now; negative is in the past. */
+function at(minutes: number): string {
+  return new Date(Date.now() + minutes * MINUTE_MS).toISOString()
+}
+
+/** A pending request with a card hold, on its own listing. */
+async function givenHeldRequest(fields: SeedFields = {}) {
+  const listing = await createListing(seller.client, seller.user.id)
+  const slot = await createSlot(seller.client, listing.id, new Date(at(20 * DAY)))
+  const paymentIntentId = `pi_test_${randomUUID()}`
+  const { id } = await seedBooking({
+    listing_id: listing.id,
+    buyer_id: buyer.user.id,
+    slot_id: slot.id,
+    stripe_payment_intent_id: paymentIntentId,
+    capture_method: 'manual',
+    authorized_at: at(-HOUR),
+    respond_by: at(4 * DAY),
+    ...fields,
+  })
+  return { id, listingId: listing.id, paymentIntentId }
+}
+
+function decide(client: SupabaseClient, decision: Decision, id: string) {
+  return client.rpc(decision, { p_booking_id: id })
+}
+
+async function readBooking(id: string) {
+  const { data, error } = await admin
+    .from('bookings')
+    .select('*')
+    .eq('id', id)
+    .single()
+  if (error) throw new Error(`readBooking failed: ${error.message}`)
+  return data
+}
+
+describe('accept_booking', () => {
+  it('records the acceptance and returns the payment intent', async () => {
+    const { id, paymentIntentId } = await givenHeldRequest()
+
+    const { data, error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toEqual({ stripe_payment_intent_id: paymentIntentId })
+    expect(await readBooking(id)).toMatchObject({
+      status: 'pending',
+      accepted_at: expect.any(String),
+      confirmed_at: null,
+      cancel_reason: null,
+    })
+  })
+
+  it('succeeds again and keeps the first accepted_at', async () => {
+    const { id, paymentIntentId } = await givenHeldRequest()
+    await decide(seller.client, 'accept_booking', id)
+    const afterFirst = await readBooking(id)
+    expect(afterFirst.accepted_at).not.toBeNull()
+
+    const { data, error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toEqual({ stripe_payment_intent_id: paymentIntentId })
+    expect(await readBooking(id)).toEqual(afterFirst)
+  })
+
+  it('refuses once respond_by has passed (BKC06)', async () => {
+    const { id } = await givenHeldRequest({ respond_by: at(-1) })
+
+    const { error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error?.code).toBe('BKC06')
+    expect((await readBooking(id)).accepted_at).toBeNull()
+  })
+
+  it('succeeds after respond_by when already accepted', async () => {
+    const { id, paymentIntentId } = await givenHeldRequest({
+      respond_by: at(-1),
+      accepted_at: at(-2),
+    })
+
+    const { data, error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toEqual({ stripe_payment_intent_id: paymentIntentId })
+  })
+})
+
+describe('decline_booking', () => {
+  it.each([
+    ['before the deadline', 4 * DAY],
+    ['after the deadline', -1],
+  ])('cancels the request as declined %s', async (_, respondBy) => {
+    const { id, paymentIntentId } = await givenHeldRequest({
+      respond_by: at(respondBy),
+    })
+
+    const { data, error } = await decide(seller.client, 'decline_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toEqual({ stripe_payment_intent_id: paymentIntentId })
+    expect(await readBooking(id)).toMatchObject({
+      status: 'cancelled',
+      cancel_reason: 'declined',
+      accepted_at: null,
+    })
+  })
+
+  it('refuses after the request was accepted (BKC04)', async () => {
+    const { id } = await givenHeldRequest()
+    await decide(seller.client, 'accept_booking', id)
+
+    const { error } = await decide(seller.client, 'decline_booking', id)
+
+    expect(error?.code).toBe('BKC04')
+    expect((await readBooking(id)).status).toBe('pending')
+  })
+})
+
+describe.each(['accept_booking', 'decline_booking'] as const)('%s guards', (decision) => {
+  it.each<[string, SeedFields]>([
+    ['a request without a hold', { authorized_at: undefined, respond_by: undefined }],
+    // On a request-to-book listing: the booking decides, not the listing.
+    ['a booking charged at checkout', { capture_method: 'automatic' }],
+    ['a cancelled request', { status: 'cancelled', cancel_reason: 'buyer_cancelled' }],
+    ['a confirmed request', { status: 'confirmed', accepted_at: at(-1) }],
+  ])('refuses %s (BKC04)', async (_, fields) => {
+    const { id } = await givenHeldRequest(fields)
+    const before = await readBooking(id)
+
+    const { error } = await decide(seller.client, decision, id)
+
+    expect(error?.code).toBe('BKC04')
+    expect(await readBooking(id)).toEqual(before)
+  })
+
+  it('still works after the listing switches to instant', async () => {
+    const { id, listingId } = await givenHeldRequest()
+    const { error: switchError } = await seller.client
+      .from('listings')
+      .update({ booking_mode: 'instant' })
+      .eq('id', listingId)
+    expect(switchError).toBeNull()
+
+    const { error } = await decide(seller.client, decision, id)
+
+    expect(error).toBeNull()
+  })
+
+  it('refuses the buyer and an unrelated seller (BKC03)', async () => {
+    const { id } = await givenHeldRequest()
+    const before = await readBooking(id)
+
+    for (const { client } of [buyer, otherSeller]) {
+      const { error } = await decide(client, decision, id)
+      expect(error?.code).toBe('BKC03')
+    }
+
+    expect(await readBooking(id)).toEqual(before)
+  })
+
+  it('refuses a missing booking (BKC02)', async () => {
+    const { error } = await decide(seller.client, decision, randomUUID())
+
+    expect(error?.code).toBe('BKC02')
+  })
+
+  // The execute grant stops these callers before the function's own BKC01 check.
+  it.each([
+    ['a signed-out caller', anonClient()],
+    ['the service role', admin],
+  ])('refuses %s', async (_, client) => {
+    const { id } = await givenHeldRequest()
+
+    const { error } = await decide(client, decision, id)
+
+    expect(error?.code).toBe('42501')
+  })
+})
+
+describe('cancel_booking', () => {
+  it.each([
+    ['buyer', 'buyer_cancelled'],
+    ['seller', 'seller_cancelled'],
+  ] as const)('records why when the %s cancels', async (role, reason) => {
+    const { id, paymentIntentId } = await givenHeldRequest()
+    const { client } = role === 'buyer' ? buyer : seller
+
+    const { data, error } = await decide(client, 'cancel_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toEqual({
+      previous_status: 'pending',
+      stripe_payment_intent_id: paymentIntentId,
+      cancelled_by: role,
+    })
+    expect(await readBooking(id)).toMatchObject({
+      status: 'cancelled',
+      cancel_reason: reason,
+    })
+  })
+
+  it('records buyer_cancelled when the caller is both buyer and seller', async () => {
+    const { id } = await givenHeldRequest({ buyer_id: seller.user.id })
+
+    const { data, error } = await decide(seller.client, 'cancel_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toMatchObject({ cancelled_by: 'buyer' })
+    expect((await readBooking(id)).cancel_reason).toBe('buyer_cancelled')
+  })
+})
+
+describe('races', () => {
+  const ROUNDS = 5
+
+  it('accept against cancel always ends cancelled', async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      const { id } = await givenHeldRequest()
+
+      const [accepted, cancelled] = await Promise.all([
+        decide(seller.client, 'accept_booking', id),
+        decide(buyer.client, 'cancel_booking', id),
+      ])
+
+      // An accepted request can still be cancelled, so cancel wins either way.
+      expect(cancelled.error).toBeNull()
+      expect([undefined, 'BKC04']).toContain(accepted.error?.code)
+      const booking = await readBooking(id)
+      expect(booking).toMatchObject({
+        status: 'cancelled',
+        cancel_reason: 'buyer_cancelled',
+      })
+      expect(booking.accepted_at !== null).toBe(accepted.error === null)
+    }
+  })
+
+  it('accept against decline lets exactly one through', async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      const { id } = await givenHeldRequest()
+
+      const [accepted, declined] = await Promise.all([
+        decide(seller.client, 'accept_booking', id),
+        decide(seller.client, 'decline_booking', id),
+      ])
+
+      const codes = [accepted.error?.code, declined.error?.code]
+      expect(codes.filter((code) => code === 'BKC04')).toHaveLength(1)
+      expect(codes.filter((code) => code === undefined)).toHaveLength(1)
+      expect(await readBooking(id)).toMatchObject(
+        accepted.error === null
+          ? { status: 'pending', accepted_at: expect.any(String), cancel_reason: null }
+          : { status: 'cancelled', accepted_at: null, cancel_reason: 'declined' },
+      )
+    }
+  })
+})

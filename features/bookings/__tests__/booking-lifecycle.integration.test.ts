@@ -140,13 +140,9 @@ describe('confirm_booking', () => {
     expect(await readBooking(id)).toEqual(afterFirst)
   })
 
-  it('records the payment for a booking the seller already accepted', async () => {
-    const { id, paymentIntentId } = await givenBooking()
-    const { error } = await seller.client
-      .from('bookings')
-      .update({ status: 'confirmed' })
-      .eq('id', id)
-    expect(error).toBeNull()
+  it('records the payment for a booking that was confirmed without one', async () => {
+    // Sellers could once confirm before payment, so such rows exist.
+    const { id, paymentIntentId } = await givenBooking({ status: 'confirmed' })
     expect(await readBooking(id)).toMatchObject({
       status: 'confirmed',
       confirmed_at: null,

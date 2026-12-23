@@ -26,6 +26,13 @@ export function adminClient(): SupabaseClient {
   })
 }
 
+/** A client that is not signed in. */
+export function anonClient(): SupabaseClient {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  })
+}
+
 export async function signUpUser(
   tag: string,
 ): Promise<{ client: SupabaseClient; user: User }> {

@@ -115,63 +115,41 @@ describe('bookings INSERT by a buyer', () => {
   })
 })
 
-describe('bookings UPDATE by the listing seller', () => {
-  it('seller cannot change amount_cents', async () => {
-    const { sellerClient, booking } = await marketplace()
-    const { id } = await seedBooking(booking)
-
-    const { error } = await sellerClient
-      .from('bookings')
-      .update({ amount_cents: 1 })
-      .eq('id', id)
-
-    expect(error?.code).toBe('42501')
-  })
-
-  it('seller cannot set completed', async () => {
-    const { sellerClient, booking } = await marketplace()
-    const { id } = await seedBooking(booking)
-
-    const { error } = await sellerClient
-      .from('bookings')
-      .update({ status: 'completed' })
-      .eq('id', id)
-
-    expect(error?.code).toBe('42501')
-  })
-
-  it('seller cannot confirm an instant-mode booking', async () => {
-    const { sellerClient, booking } = await marketplace({ booking_mode: 'instant' })
-    const { id } = await seedBooking(booking)
-
-    const { data, error } = await sellerClient
-      .from('bookings')
-      .update({ status: 'confirmed' })
-      .eq('id', id)
-      .select('id')
-
-    expect(error).toBeNull()
-    expect(data).toEqual([])
-  })
-
-  it.each(['confirmed', 'cancelled'] as const)(
-    'seller can move a pending request booking to %s',
-    async (status) => {
-      const { sellerClient, booking } = await marketplace()
+// Status changes go through accept_booking(), decline_booking() and
+// cancel_booking(), which are SECURITY DEFINER.
+describe.each(['sellerClient', 'buyerClient'] as const)(
+  'bookings UPDATE by %s',
+  (role) => {
+    it('cannot change amount_cents', async () => {
+      const { booking, ...clients } = await marketplace()
       const { id } = await seedBooking(booking)
 
-      const { data, error } = await sellerClient
+      const { error } = await clients[role]
+        .from('bookings')
+        .update({ amount_cents: 1 })
+        .eq('id', id)
+
+      expect(error?.code).toBe('42501')
+    })
+
+    it.each([
+      ['request', 'confirmed'],
+      ['request', 'cancelled'],
+      ['request', 'completed'],
+      ['instant', 'confirmed'],
+    ])('cannot move a pending %s booking to %s', async (booking_mode, status) => {
+      const { booking, ...clients } = await marketplace({ booking_mode })
+      const { id } = await seedBooking(booking)
+
+      const { error } = await clients[role]
         .from('bookings')
         .update({ status })
         .eq('id', id)
-        .select('status')
-        .single()
 
-      expect(error).toBeNull()
-      expect(data?.status).toBe(status)
-    },
-  )
-})
+      expect(error?.code).toBe('42501')
+    })
+  },
+)
 
 describe('bookings.confirmed_at', () => {
   const confirmed_at = new Date().toISOString()
