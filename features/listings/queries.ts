@@ -61,12 +61,27 @@ export async function searchListings(
     sort = 'newest',
   } = params
 
-  // Base query: published listings only, with exact count.
-  // The date filter (a free slot starting on that UTC day) is applied in SQL
-  // by the function, so no slot rows travel to the app.
+  // Base query: published listings only, with exact count. With a date, an
+  // inner embed keeps only listings with a free slot starting on that UTC day;
+  // PostgREST applies it as a join in SQL and returns each listing once, so no
+  // slot rows travel to the app. (The foreign key is named because bookings
+  // also links the two tables.)
+  const columns = date
+    ? `${SEARCH_COLUMNS}, availability_slots!availability_slots_listing_id_fkey!inner(id)`
+    : SEARCH_COLUMNS
   let query = supabase
-    .rpc('search_published_listings', { p_day: date ?? null }, { count: 'exact' })
+    .from('published_listings_with_rating')
+    .select(columns, { count: 'exact' })
     .eq('status', 'published')
+
+  if (date) {
+    const startOfDay = new Date(`${date}T00:00:00Z`)
+    const startOfNextDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000)
+    query = query
+      .eq('availability_slots.is_booked', false)
+      .gte('availability_slots.start_time', startOfDay.toISOString())
+      .lt('availability_slots.start_time', startOfNextDay.toISOString())
+  }
 
   // Apply category filter
   if (category) {
@@ -113,8 +128,8 @@ export async function searchListings(
   const offset = (page - 1) * pageSize
   query = query.range(offset, offset + pageSize - 1)
 
-  // Execute query: the columns are picked last, after the filters and range
-  const { data, error, count } = await query.select(SEARCH_COLUMNS)
+  // Execute query
+  const { data, error, count } = await query
 
   if (error) {
     console.error('[searchListings] Supabase query error:', {
@@ -127,7 +142,7 @@ export async function searchListings(
   }
 
   return {
-    data: ((data ?? []) as SearchRow[]).map(toListingSearchResult),
+    data: ((data ?? []) as unknown as SearchRow[]).map(toListingSearchResult),
     pagination: {
       page,
       pageSize,

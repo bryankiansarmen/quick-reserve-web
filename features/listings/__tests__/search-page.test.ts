@@ -6,7 +6,7 @@ import type { ListingSearchParams } from '../types'
 type MockData = Record<string, unknown>
 
 const chainMethods = [
-  'select', 'eq', 'neq', 'ilike', 'gte', 'lte', 'in',
+  'select', 'eq', 'neq', 'ilike', 'gte', 'lt', 'lte', 'in',
   'order', 'range', 'limit', 'single', 'maybeSingle',
 ] as const
 type ChainMethodName = (typeof chainMethods)[number]
@@ -24,13 +24,18 @@ function createMockBuilder(): MockBuilder {
 }
 
 const mockListingsBuilder = createMockBuilder()
+const mockSlotsBuilder = createMockBuilder()
 
 let mockListingsData: MockData[] = []
 let mockListingsCount = 0
+let mockSlotsData: MockData[] = []
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(() => ({
-    rpc: vi.fn(() => mockListingsBuilder),
+    from: vi.fn((table: string) => {
+      if (table === 'availability_slots') return mockSlotsBuilder
+      return mockListingsBuilder
+    }),
   })),
 }))
 
@@ -38,10 +43,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockListingsData = []
   mockListingsCount = 0
+  mockSlotsData = []
 
   mockListingsBuilder.then = (resolve: (value: unknown) => void) => {
     resolve({ data: mockListingsData, error: null, count: mockListingsCount })
     return Promise.resolve({ data: mockListingsData, error: null, count: mockListingsCount })
+  }
+
+  mockSlotsBuilder.then = (resolve: (value: unknown) => void) => {
+    resolve({ data: mockSlotsData, error: null })
+    return Promise.resolve({ data: mockSlotsData, error: null })
   }
 })
 
@@ -252,5 +263,31 @@ describe('searchListings — mocked Supabase', () => {
     const results = await searchListings(filters)
 
     expect(Array.isArray(results.data)).toBe(true)
+
+    // Only listings with a free slot in [00:00 UTC, next 00:00 UTC) are kept.
+    const nextDay = new Date(Date.parse(`${dateString}T00:00:00Z`) + 24 * 60 * 60 * 1000)
+    expect(mockListingsBuilder.select).toHaveBeenCalledWith(
+      expect.stringContaining('availability_slots!availability_slots_listing_id_fkey!inner'),
+      { count: 'exact' },
+    )
+    expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.is_booked', false)
+    expect(mockListingsBuilder.gte).toHaveBeenCalledWith(
+      'availability_slots.start_time',
+      `${dateString}T00:00:00.000Z`,
+    )
+    expect(mockListingsBuilder.lt).toHaveBeenCalledWith(
+      'availability_slots.start_time',
+      nextDay.toISOString(),
+    )
+  })
+
+  it('does not join slots when there is no date', async () => {
+    await searchListings({ sort: 'newest', page: 1 })
+
+    expect(mockListingsBuilder.select).toHaveBeenCalledWith(
+      expect.not.stringContaining('availability_slots'),
+      { count: 'exact' },
+    )
+    expect(mockListingsBuilder.lt).not.toHaveBeenCalled()
   })
 })

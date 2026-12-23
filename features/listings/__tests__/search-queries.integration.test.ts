@@ -56,6 +56,8 @@ describe('searchListings', () => {
         Array.from({ length: 5 }, () => listingAt(location, { price_cents: 7000 })),
       )
 
+      const ascending = created.map((l) => l.id).sort()
+
       for (const sort of ['price_asc', 'price_desc', 'newest', 'rating_desc'] as const) {
         const ids: string[] = []
         for (const page of [1, 2, 3]) {
@@ -65,6 +67,8 @@ describe('searchListings', () => {
         }
         expect(ids).toHaveLength(5)
         expect(new Set(ids)).toEqual(new Set(created.map((l) => l.id)))
+        // Price and rating tie on every row, so the order is decided by id alone.
+        if (sort !== 'newest') expect(ids).toEqual(ascending)
       }
     })
 
@@ -74,8 +78,12 @@ describe('searchListings', () => {
       await listingAt(location)
 
       // PostgREST answers 416 and searchListings turns that into its usual error.
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      await expect(searchListings({ location, page: 9, pageSize: 2 })).rejects.toThrow('Failed to search listings')
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        await expect(searchListings({ location, page: 9, pageSize: 2 })).rejects.toThrow('Failed to search listings')
+      } finally {
+        spy.mockRestore()
+      }
     })
   })
 
@@ -118,6 +126,16 @@ describe('searchListings', () => {
       const listing = await listingAt(location)
       const day = utcDay(22)
       await createSlot(seller.client, listing.id, new Date(day.getTime() + DAY_MS))
+
+      const result = await searchListings({ location, date: isoDate(day) })
+      expect(result.data).toEqual([])
+    })
+
+    it('excludes a listing whose only slot is at 23:30 UTC the previous day', async () => {
+      const location = uniqueLocation('prev-day')
+      const listing = await listingAt(location)
+      const day = utcDay(26)
+      await createSlot(seller.client, listing.id, new Date(day.getTime() - 30 * 60_000))
 
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data).toEqual([])
