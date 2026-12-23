@@ -1,5 +1,8 @@
 'use client'
 
+import { SearchX } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { ListingCard } from '@/features/listings/components/ListingCard'
 import type { PaginatedListingsResponse } from '@/features/listings/types'
 
@@ -7,59 +10,55 @@ interface ListingsGridProps {
   results: PaginatedListingsResponse
   isLoading?: boolean
   onPageChange: (page: number) => void
+  onReset: () => void
 }
 
 export function ListingsGrid({
   results,
   isLoading,
   onPageChange,
+  onReset,
 }: ListingsGridProps) {
   const { data, pagination } = results
   const { page, pageSize, total } = pagination
   const totalPages = Math.ceil(total / pageSize)
 
-  if (!isLoading && data.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <svg
-          className="h-16 w-16 text-slate-300 dark:text-slate-600 mb-4"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.5}
-            d="M20 21l-4.35-4.35m0 0A7.5 7.5 0 103.305 3.305a7.5 7.5 0 0010.345 10.345z"
-          />
-        </svg>
-        <p className="text-lg font-medium text-slate-900 dark:text-slate-50 mb-2">
-          No listings match your filters
-        </p>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Try adjusting your search criteria or browse all listings
-        </p>
-      </div>
-    )
-  }
+  const isEmpty = !isLoading && data.length === 0
+
+  // One persistent live region so both result counts and "no results" are announced.
+  const status = (
+    <p className="text-sm text-fg-muted" aria-live="polite">
+      {isLoading ? (
+        'Loading...'
+      ) : isEmpty ? (
+        <span className="sr-only">No listings match your filters.</span>
+      ) : (
+        <>
+          Showing {((page - 1) * pageSize) + 1}–
+          {Math.min(page * pageSize, total)} of {total} listings
+        </>
+      )}
+    </p>
+  )
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          {isLoading ? (
-            'Loading...'
-          ) : (
-            <>
-              Showing {((page - 1) * pageSize) + 1}–
-              {Math.min(page * pageSize, total)} of {total} listings
-            </>
-          )}
-        </p>
-      </div>
+      <div className="flex items-center justify-between">{status}</div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {isEmpty ? (
+        <EmptyState
+          icon={SearchX}
+          title="No listings match your filters"
+          description="Try a different date, widen your price range, or clear filters."
+          action={
+            <Button variant="secondary" onClick={onReset}>
+              Reset filters
+            </Button>
+          }
+        />
+      ) : (
+        <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
         {isLoading ? (
           Array.from({ length: pageSize }).map((_, i) => (
             <SkeletonCard key={i} data-testid="skeleton-card" />
@@ -74,14 +73,15 @@ export function ListingsGrid({
           className="flex justify-center items-center gap-2 pt-4"
           aria-label="Pagination navigation"
         >
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onPageChange(page - 1)}
             disabled={page === 1}
-            className="px-4 py-2 border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-600 dark:hover:bg-slate-800 transition-colors"
             aria-label="Previous page"
           >
             Previous
-          </button>
+          </Button>
 
           <div className="flex gap-1">
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
@@ -115,33 +115,36 @@ export function ListingsGrid({
               if (!isVisible) return null
 
               return (
-                <button
+                <Button
                   key={pageNum}
-                  onClick={() => onPageChange(pageNum)}
-                  disabled={pageNum === page}
-                  className={`px-4 py-2 border rounded-md transition-colors ${
-                    pageNum === page
-                      ? 'bg-primary text-white border-primary'
-                      : 'border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800'
-                  }`}
+                  variant={pageNum === page ? 'primary' : 'secondary'}
+                  size="sm"
+                  // Current page stays focusable (not disabled) at full opacity;
+                  // aria-current conveys state and clicking it is a no-op.
+                  onClick={() => {
+                    if (pageNum !== page) onPageChange(pageNum)
+                  }}
                   aria-label={`Page ${pageNum}`}
                   aria-current={pageNum === page ? 'page' : undefined}
                 >
                   {pageNum}
-                </button>
+                </Button>
               )
             })}
           </div>
 
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onPageChange(page + 1)}
             disabled={page === totalPages}
-            className="px-4 py-2 border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-600 dark:hover:bg-slate-800 transition-colors"
             aria-label="Next page"
           >
             Next
-          </button>
+          </Button>
         </nav>
+      )}
+        </>
       )}
     </div>
   )

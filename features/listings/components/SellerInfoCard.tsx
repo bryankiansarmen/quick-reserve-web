@@ -13,20 +13,13 @@ interface SellerInfoCardProps {
 }
 
 /**
- * SellerInfoCard: Display seller profile with trust signals.
+ * SellerInfoCard: Host profile shown under the booking panel on the listing page.
  *
- * Features:
  * - Avatar image or initials fallback
- * - Seller name and bio
- * - Rating display (only shown if reviews exist)
- * - Contact button (disabled for MVP with tooltip)
- * - Sticky positioning on desktop (stays visible while scrolling)
- * - Responsive layout (full width on mobile, sidebar on desktop)
+ * - "Hosted by {name}" heading, rating (only when reviews exist), bio
+ * - Messaging is not built yet, so it says so in plain copy (no disabled button)
  *
- * Server Component (no client-side interactivity, SSR only)
- *
- * Used in:
- * - Listing detail page (right sidebar on lg+)
+ * Server Component. Not sticky itself: BookingSection's right column wrapper is.
  */
 export function SellerInfoCard({ seller }: SellerInfoCardProps) {
   // Generate initials from full name for avatar fallback
@@ -38,8 +31,7 @@ export function SellerInfoCard({ seller }: SellerInfoCardProps) {
     .slice(0, 2)
 
   return (
-    <aside className="lg:sticky lg:top-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
-      {/* Avatar */}
+    <aside className="rounded-2xl border border-default bg-surface p-6 shadow-sm space-y-4">
       <div className="flex items-center gap-4">
         <div className="relative w-16 h-16 flex-shrink-0 rounded-full overflow-hidden bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center">
           {seller.avatar_url && isAllowedImageSrc(seller.avatar_url) ? (
@@ -55,20 +47,22 @@ export function SellerInfoCard({ seller }: SellerInfoCardProps) {
           )}
         </div>
 
-        {/* Name and rating (compact on mobile) */}
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-slate-900 dark:text-slate-50 truncate">
-            {seller.full_name}
-          </h3>
+          <h3 className="font-semibold text-fg truncate">Hosted by {seller.full_name}</h3>
 
           {/* Rating - only show if reviews exist */}
           {seller.review_count > 0 && (
             <div className="flex items-center gap-1 mt-1">
-              <span className="text-warning text-sm">★</span>
-              <span className="text-sm font-medium text-slate-900 dark:text-slate-50">
+              <span className="text-warning text-sm" aria-hidden="true">
+                ★
+              </span>
+              <span className="sr-only">
+                Rated {seller.avg_rating.toFixed(1)} out of 5 from {seller.review_count} reviews
+              </span>
+              <span className="text-sm font-medium text-fg" aria-hidden="true">
                 {seller.avg_rating.toFixed(1)}
               </span>
-              <span className="text-xs text-slate-600 dark:text-slate-400">
+              <span className="text-xs text-fg-muted" aria-hidden="true">
                 ({seller.review_count})
               </span>
             </div>
@@ -76,48 +70,11 @@ export function SellerInfoCard({ seller }: SellerInfoCardProps) {
         </div>
       </div>
 
-      {/* Bio */}
       {seller.bio && (
-        <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
-          <p className="text-sm text-slate-700 dark:text-slate-300 line-clamp-3">
-            {seller.bio}
-          </p>
-        </div>
+        <p className="border-t border-default pt-4 text-sm text-fg line-clamp-3">{seller.bio}</p>
       )}
 
-      {/* Contact button (disabled for MVP) */}
-      <div className="pt-2">
-        <button
-          disabled
-          className="w-full px-4 py-2 rounded-lg bg-primary text-white font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-opacity group relative"
-          title="Messaging available in a future release"
-        >
-          Contact Seller
-
-          {/* Tooltip */}
-          <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-slate-900 dark:bg-slate-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
-            Messaging available in a future release
-          </span>
-        </button>
-      </div>
-
-      {/* Trust signals footer */}
-      <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
-        <svg
-          className="w-4 h-4 mr-1"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        Verified seller
-      </div>
+      <p className="text-fg-muted text-sm">Messaging is coming soon.</p>
     </aside>
   )
 }

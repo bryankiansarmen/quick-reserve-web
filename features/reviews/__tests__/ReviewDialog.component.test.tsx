@@ -47,6 +47,38 @@ describe('ReviewDialog Component', () => {
     ).toBeInTheDocument()
   })
 
+  it('moves focus into the dialog and wraps Tab inside it', () => {
+    renderDialog()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toBe(screen.getByLabelText('1 star'))
+
+    const submit = screen.getByRole('button', { name: 'Submit review' })
+    submit.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(screen.getByLabelText('1 star'))
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(submit)
+  })
+
+  it('returns focus to the opener when closed', () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const props = {
+      bookingId: BOOKING_ID,
+      listingTitle: 'Sunlit Photography Studio',
+      onClose: vi.fn(),
+      onSubmitted: vi.fn(),
+    }
+    const { rerender } = render(<ReviewDialog {...props} isOpen />)
+    expect(document.activeElement).not.toBe(opener)
+    rerender(<ReviewDialog {...props} isOpen={false} />)
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
   it('renders nothing when closed', () => {
     renderDialog({ isOpen: false })
 
@@ -187,7 +219,8 @@ describe('ReviewDialog Component', () => {
     const onClose = vi.fn()
     renderDialog({ onClose })
 
-    fireEvent.click(screen.getByRole('dialog'))
+    // role=dialog is on the panel; its parent is the backdrop
+    fireEvent.click(screen.getByRole('dialog').parentElement!)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

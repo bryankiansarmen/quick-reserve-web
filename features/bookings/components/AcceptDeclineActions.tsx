@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { useToast } from '@/components/ui/Toast'
 import type { UpdateBookingAction } from '../types'
 
 interface AcceptDeclineActionsProps {
@@ -20,6 +21,7 @@ export function AcceptDeclineActions({ bookingId }: AcceptDeclineActionsProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { show } = useToast()
 
   const handleAction = (action: UpdateBookingAction) => {
     setErrorMessage(null)
@@ -41,6 +43,7 @@ export function AcceptDeclineActions({ bookingId }: AcceptDeclineActionsProps) {
           return
         }
 
+        show(action === 'accept' ? 'Booking confirmed' : 'Booking declined')
         router.refresh()
       } catch {
         setErrorMessage('Something went wrong. Please try again.')

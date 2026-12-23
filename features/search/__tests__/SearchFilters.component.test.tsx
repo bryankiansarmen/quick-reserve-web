@@ -133,22 +133,28 @@ describe('SearchFilters', () => {
     })
   })
 
-  it('disables all inputs when loading', () => {
+  it('disables Reset only when no filters are active', () => {
+    const { unmount } = render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    expect(screen.getByText('Reset')).toBeDisabled()
+    unmount()
+
     render(
       <SearchFilters
-        initialFilters={initialFilters}
+        initialFilters={{ ...initialFilters, category: 'event-venue' }}
         onFilterChange={mockOnFilterChange}
-        isLoading={true}
       />
     )
+    expect(screen.getByText('Reset')).toBeEnabled()
+  })
 
-    expect(screen.getByLabelText('Category')).toBeDisabled()
-    expect(screen.getByLabelText('Location')).toBeDisabled()
-    expect(screen.getByLabelText('Minimum price')).toBeDisabled()
-    expect(screen.getByLabelText('Maximum price')).toBeDisabled()
-    expect(screen.getByLabelText('Available Date')).toBeDisabled()
-    expect(screen.getByLabelText('Sort By')).toBeDisabled()
-    expect(screen.getByText('Reset')).toBeDisabled()
+  it('does not call onFilterChange on mount', async () => {
+    render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    await debounceWait()
+    expect(mockOnFilterChange).not.toHaveBeenCalled()
   })
 
   it('initializes with provided filter values', () => {

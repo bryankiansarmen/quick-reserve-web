@@ -1,6 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { useDialogFocus } from '@/components/ui/useDialogFocus'
+import { Field, Textarea } from '@/components/ui/Field'
 
 const MAX_COMMENT_LENGTH = 1000
 
@@ -37,15 +40,14 @@ export function ReviewDialog({
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({})
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !isSubmitting) {
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, isSubmitting, onClose])
+  const panelRef = useRef<HTMLDivElement>(null)
+  // Initial focus, Tab trap, Escape (locked mid-submit) and focus return.
+  useDialogFocus(panelRef, {
+    isOpen,
+    onEscape: () => {
+      if (!isSubmitting) onClose()
+    },
+  })
 
   if (!isOpen) return null
 
@@ -112,17 +114,19 @@ export function ReviewDialog({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={isSubmitting ? undefined : onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="review-dialog-title"
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="review-dialog-title"
+        tabIndex={-1}
+        className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <h2
           id="review-dialog-title"
-          className="text-lg font-semibold text-slate-900 dark:text-white"
+          className="text-lg font-semibold text-fg"
         >
           Review {listingTitle}
         </h2>
@@ -130,7 +134,7 @@ export function ReviewDialog({
         <form onSubmit={handleSubmit} noValidate>
           {/* Rating */}
           <fieldset className="mt-4">
-            <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <legend className="text-sm font-medium text-fg">
               Your rating
             </legend>
             <div className="mt-2 flex gap-1" role="radiogroup" aria-label="Rating">
@@ -170,26 +174,25 @@ export function ReviewDialog({
 
           {/* Comment */}
           <div className="mt-4">
-            <label
-              htmlFor="review-comment"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Your review <span className="text-slate-400">(optional)</span>
-            </label>
-            <textarea
+            <Field
               id="review-comment"
-              rows={4}
-              maxLength={MAX_COMMENT_LENGTH}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white"
-            />
-            <p className="mt-1 text-right text-xs text-slate-400">
+              label={
+                <>
+                  Your review <span className="text-fg-muted">(optional)</span>
+                </>
+              }
+              error={fieldErrors.comment?.[0]}
+            >
+              <Textarea
+                rows={4}
+                maxLength={MAX_COMMENT_LENGTH}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+            </Field>
+            <p className="mt-1 text-right text-xs text-fg-muted">
               {comment.length}/{MAX_COMMENT_LENGTH}
             </p>
-            {fieldErrors.comment && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.comment[0]}</p>
-            )}
           </div>
 
           {error && (
@@ -199,21 +202,12 @@ export function ReviewDialog({
           )}
 
           <div className="mt-6 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
-            >
+            <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSubmitting ? 'Submitting…' : 'Submit review'}
-            </button>
+            </Button>
+            <Button type="submit" loading={isSubmitting} loadingLabel="Submitting…">
+              Submit review
+            </Button>
           </div>
         </form>
       </div>

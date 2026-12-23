@@ -36,7 +36,7 @@ const SELLER_STEPS: Step[] = [
 function StepItem({ step, index }: { step: Step; index: number }) {
   return (
     <li className="flex gap-4">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary dark:bg-primary/20">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-fg dark:bg-primary/20">
         {index + 1}
       </div>
       <div>

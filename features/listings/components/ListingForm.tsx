@@ -1,8 +1,10 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, type InputHTMLAttributes } from 'react'
 import { createListingAction, updateListingAction, ListingActionState } from '../actions'
 import { LISTING_CATEGORIES, BOOKING_MODES, ListingFormValues } from '../validation'
+import { Button } from '@/components/ui/Button'
+import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { ImageUpload } from './ImageUpload'
 
 interface ListingFormProps {
@@ -17,12 +19,17 @@ function centsToDollarString(cents: number): string {
   return (cents / 100).toFixed(2)
 }
 
-function FieldError({ messages }: { messages?: string[] }) {
-  if (!messages?.length) return null
+const req = <span className="text-danger dark:text-red-400" aria-hidden="true">*</span>
+
+/** Number input with a leading "$" adornment; accepts native input props. */
+function PriceInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <p className="mt-1 text-xs text-red-600 dark:text-red-400" aria-live="polite">
-      {messages[0]}
-    </p>
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 select-none text-sm text-fg-muted">
+        $
+      </span>
+      <Input {...props} className="pl-7" />
+    </div>
   )
 }
 
@@ -32,25 +39,6 @@ const categoryLabels: Record<string, string> = {
   'meeting-room': 'Meeting Room',
   'activity-space': 'Activity Space',
 }
-
-const inputBase =
-  'mt-1 block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ' +
-  'placeholder-slate-400 shadow-sm focus:outline-none focus:ring-2 ' +
-  'dark:bg-slate-900 dark:text-white dark:placeholder-slate-500'
-
-const inputNormal =
-  inputBase +
-  ' border-slate-300 focus:border-primary focus:ring-primary dark:border-slate-800'
-
-const inputError =
-  inputBase +
-  ' border-red-500 focus:border-red-500 focus:ring-red-500 dark:border-red-500'
-
-function inputClass(hasError: boolean) {
-  return hasError ? inputError : inputNormal
-}
-
-const labelClass = 'block text-sm font-medium text-slate-700 dark:text-slate-300'
 
 export function ListingForm({ listingId, initialData }: ListingFormProps) {
   const isEdit = !!listingId
@@ -84,13 +72,8 @@ export function ListingForm({ listingId, initialData }: ListingFormProps) {
         </div>
       )}
 
-      {/* Title */}
-      <div>
-        <label htmlFor="title" className={labelClass}>
-          Listing title <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="title"
+      <Field id="title" label={<>Listing title {req}</>} error={errors.title?.[0]}>
+        <Input
           name="title"
           type="text"
           maxLength={100}
@@ -98,25 +81,11 @@ export function ListingForm({ listingId, initialData }: ListingFormProps) {
           autoComplete="off"
           defaultValue={initialData?.title ?? ''}
           placeholder="e.g. Sunlit Photography Studio — Downtown"
-          className={inputClass(!!errors.title)}
-          aria-describedby={errors.title ? 'title-error' : undefined}
         />
-        {errors.title && <FieldError messages={errors.title} />}
-      </div>
+      </Field>
 
-      {/* Category */}
-      <div>
-        <label htmlFor="category" className={labelClass}>
-          Category <span className="text-red-500">*</span>
-        </label>
-        <select
-          id="category"
-          name="category"
-          required
-          defaultValue={initialData?.category ?? ''}
-          className={inputClass(!!errors.category)}
-          aria-describedby={errors.category ? 'category-error' : undefined}
-        >
+      <Field id="category" label={<>Category {req}</>} error={errors.category?.[0]}>
+        <Select name="category" required defaultValue={initialData?.category ?? ''}>
           <option value="" disabled>
             Select a category
           </option>
@@ -125,80 +94,52 @@ export function ListingForm({ listingId, initialData }: ListingFormProps) {
               {categoryLabels[cat]}
             </option>
           ))}
-        </select>
-        {errors.category && <FieldError messages={errors.category} />}
-      </div>
+        </Select>
+      </Field>
 
-      {/* Description */}
-      <div>
-        <label htmlFor="description" className={labelClass}>
-          Description
-        </label>
-        <textarea
-          id="description"
+      <Field id="description" label="Description" error={errors.description?.[0]}>
+        <Textarea
           name="description"
           rows={4}
           maxLength={2000}
           defaultValue={initialData?.description ?? ''}
           placeholder="Describe your space — amenities, rules, access details…"
-          className={inputClass(!!errors.description)}
-          aria-describedby={errors.description ? 'description-error' : undefined}
         />
-        {errors.description && <FieldError messages={errors.description} />}
-      </div>
+      </Field>
 
-      {/* Price */}
-      <div>
-        <label htmlFor="price_dollars" className={labelClass}>
-          Price per slot (USD) <span className="text-red-500">*</span>
-        </label>
-        <div className="relative mt-1">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">
-            $
-          </span>
-          <input
-            id="price_dollars"
-            name="price_dollars"
-            type="number"
-            min="0.01"
-            step="0.01"
-            required
-            defaultValue={defaultPrice}
-            placeholder="0.00"
-            className={
-              (errors.price_cents ? inputError : inputNormal) + ' pl-7'
-            }
-            aria-describedby={errors.price_cents ? 'price-error' : undefined}
-          />
-        </div>
-        {errors.price_cents && <FieldError messages={errors.price_cents} />}
-      </div>
+      <Field
+        id="price_dollars"
+        label={<>Price per slot (USD) {req}</>}
+        error={errors.price_cents?.[0]}
+      >
+        <PriceInput
+          name="price_dollars"
+          type="number"
+          min="0.01"
+          step="0.01"
+          required
+          defaultValue={defaultPrice}
+          placeholder="0.00"
+        />
+      </Field>
 
       {/* Images */}
       <ImageUpload initialImages={initialData?.images} />
 
-      {/* Location */}
-      <div>
-        <label htmlFor="location" className={labelClass}>
-          Location <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="location"
+      <Field id="location" label={<>Location {req}</>} error={errors.location?.[0]}>
+        <Input
           name="location"
           type="text"
           required
           defaultValue={initialData?.location ?? ''}
           placeholder="e.g. Downtown San Francisco, CA"
-          className={inputClass(!!errors.location)}
-          aria-describedby={errors.location ? 'location-error' : undefined}
         />
-        {errors.location && <FieldError messages={errors.location} />}
-      </div>
+      </Field>
 
       {/* Booking mode */}
       <fieldset>
-        <legend className={labelClass + ' mb-2'}>
-          Booking mode <span className="text-red-500">*</span>
+        <legend className="mb-2 block text-sm font-medium text-fg">
+          Booking mode {req}
         </legend>
         <div className="flex flex-col gap-3 sm:flex-row">
           {BOOKING_MODES.map((mode) => (
@@ -230,47 +171,26 @@ export function ListingForm({ listingId, initialData }: ListingFormProps) {
             </label>
           ))}
         </div>
-        {errors.booking_mode && <FieldError messages={errors.booking_mode} />}
+        {errors.booking_mode && (
+          <p className="mt-1 text-xs text-danger dark:text-red-400" aria-live="polite">
+            {errors.booking_mode[0]}
+          </p>
+        )}
       </fieldset>
 
       {/* Submit */}
       <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-6 dark:border-slate-800">
-        <a
-          href="/dashboard/listings"
-          className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
-        >
+        <Button asChild href="/dashboard/listings" variant="secondary">
           Cancel
-        </a>
-        <button
+        </Button>
+        <Button
           id="listing-form-submit-btn"
           type="submit"
-          disabled={isPending}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          loading={isPending}
+          loadingLabel={isEdit ? 'Saving…' : 'Creating…'}
         >
-          {isPending && (
-            <svg
-              className="h-4 w-4 animate-spin"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              />
-            </svg>
-          )}
-          {isPending
-            ? isEdit
-              ? 'Saving…'
-              : 'Creating…'
-            : isEdit
-              ? 'Save changes'
-              : 'Create listing'}
-        </button>
+          {isEdit ? 'Save changes' : 'Create listing'}
+        </Button>
       </div>
     </form>
   )

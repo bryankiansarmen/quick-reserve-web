@@ -2,6 +2,9 @@
 
 import { useActionState, useState } from 'react'
 import Link from 'next/link'
+import { Button } from '@/components/ui/Button'
+import { Field, Input } from '@/components/ui/Field'
+import { PasswordInput } from './PasswordInput'
 import { signupWithEmail, loginWithGoogle } from '../actions'
 
 export function SignupForm() {
@@ -48,12 +51,14 @@ export function SignupForm() {
         </div>
       )}
 
-      <button
+      <Button
         type="button"
         id="google-signup-btn"
+        variant="secondary"
+        fullWidth
         onClick={handleGoogleLogin}
         disabled={googleLoading || isPending}
-        className="flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
+        className="gap-3"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24">
           <path
@@ -74,7 +79,7 @@ export function SignupForm() {
           />
         </svg>
         {googleLoading ? 'Redirecting to Google...' : 'Sign up with Google'}
-      </button>
+      </Button>
 
       <div className="relative flex items-center justify-center">
         <div className="absolute inset-0 flex items-center">
@@ -86,86 +91,54 @@ export function SignupForm() {
       </div>
 
       <form action={formAction} className="space-y-4">
-        <div>
-          <label
-            htmlFor="fullName"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Full name
-          </label>
-          <input
-            id="fullName"
+        <Field id="fullName" label="Full name">
+          <Input
             name="fullName"
             type="text"
             autoComplete="name"
             required
             placeholder="Jane Doe"
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label
-            htmlFor="email"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Email address
-          </label>
-          <input
-            id="email"
+        <Field id="email" label="Email address">
+          <Input
             name="email"
             type="email"
             autoComplete="email"
             required
             placeholder="you@example.com"
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Password
-          </label>
-          <input
-            id="password"
+        <Field id="password" label="Password" hint="At least 6 characters">
+          <PasswordInput
             name="password"
-            type="password"
             autoComplete="new-password"
             required
             placeholder="••••••••"
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label
-            htmlFor="confirmPassword"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Confirm Password
-          </label>
-          <input
-            id="confirmPassword"
+        <Field id="confirmPassword" label="Confirm Password">
+          <PasswordInput
             name="confirmPassword"
-            type="password"
             autoComplete="new-password"
             required
             placeholder="••••••••"
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
           />
-        </div>
+        </Field>
 
-        <button
+        <Button
           type="submit"
           id="signup-submit-btn"
-          disabled={isPending || googleLoading}
-          className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 transition-colors"
+          fullWidth
+          loading={isPending}
+          loadingLabel="Creating account…"
+          disabled={googleLoading}
         >
-          {isPending ? 'Creating account...' : 'Create Account'}
-        </button>
+          Create Account
+        </Button>
       </form>
 
       <div className="text-center text-sm text-slate-600 dark:text-slate-400">
@@ -173,7 +146,7 @@ export function SignupForm() {
         <Link
           href="/login"
           id="login-link"
-          className="font-semibold text-primary hover:text-primary-dark dark:text-primary"
+          className="font-semibold text-primary-fg hover:text-primary-dark dark:text-primary-fg"
         >
           Sign in
         </Link>

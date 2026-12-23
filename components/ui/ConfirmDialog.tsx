@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useId, useRef } from 'react'
+import { Button } from './Button'
+import { useDialogFocus } from './useDialogFocus'
 
 interface ConfirmDialogProps {
   isOpen: boolean
@@ -12,6 +14,8 @@ interface ConfirmDialogProps {
   onCancel: () => void
   isDestructive?: boolean
   confirmDisabled?: boolean
+  /** Locks the dialog (Escape, backdrop, cancel) and shows a spinner on confirm. */
+  loading?: boolean
 }
 
 export function ConfirmDialog({
@@ -24,61 +28,66 @@ export function ConfirmDialog({
   onCancel,
   isDestructive = false,
   confirmDisabled = false,
+  loading = false,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onCancel()
-      }
-    }
-
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [isOpen, onCancel])
+  const titleId = useId()
+  const messageId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(panelRef, {
+    isOpen,
+    onEscape: () => {
+      if (!loading) onCancel()
+    },
+    initialFocus: isDestructive ? '[data-dialog-cancel]' : '[data-dialog-confirm]',
+  })
 
   if (!isOpen) return null
+
+  const handleBackdrop = () => {
+    if (!loading) onCancel()
+  }
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={onCancel}
-      aria-labelledby="dialog-title"
-      role="dialog"
-      aria-modal="true"
+      onClick={handleBackdrop}
     >
       <div
-        className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-md w-full mx-4 p-6"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
+        tabIndex={-1}
+        className="mx-4 w-full max-w-md rounded-lg bg-surface p-6 shadow-xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2
-          id="dialog-title"
-          className="text-lg font-semibold text-slate-900 dark:text-white mb-2"
-        >
+        <h2 id={titleId} className="mb-2 text-lg font-semibold text-fg">
           {title}
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
+        <p id={messageId} className="mb-6 text-sm text-fg-muted">
           {message}
         </p>
         <div className="flex justify-end gap-3">
-          <button
+          <Button
+            data-dialog-cancel=""
             type="button"
+            variant="secondary"
             onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            disabled={loading}
           >
             {cancelLabel}
-          </button>
-          <button
+          </Button>
+          <Button
+            data-dialog-confirm=""
             type="button"
+            variant={isDestructive ? 'destructive' : 'primary'}
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              isDestructive
-                ? 'bg-red-600 hover:bg-red-500 text-white'
-                : 'bg-primary hover:bg-primary-dark text-white'
-            } ${confirmDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            loading={loading}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

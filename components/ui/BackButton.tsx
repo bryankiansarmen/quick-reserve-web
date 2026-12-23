@@ -66,7 +66,7 @@ export function BackButton({
       <button
         type="button"
         onClick={handleClick}
-        className={`inline-flex items-center gap-1 text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary hover:underline transition-colors ${className}`}
+        className={`inline-flex items-center gap-1 text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-primary-fg dark:hover:text-primary-fg hover:underline transition-colors ${className}`}
       >
         <span aria-hidden="true" className="text-lg leading-none">
           ←

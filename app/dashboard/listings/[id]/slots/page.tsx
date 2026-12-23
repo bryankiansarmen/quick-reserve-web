@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { fetchSlots } from '@/features/availability/actions'
 import { AddSlotForm } from '@/features/availability/components/AddSlotForm'
+import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { SlotList } from '@/features/availability/components/SlotList'
 
 interface PageProps {
@@ -37,66 +38,61 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
   const slots = await fetchSlots(id)
   
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Breadcrumb navigation */}
-        <nav className="mb-6 text-sm" aria-label="Breadcrumb">
-          <ol className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-            <li><a href="/dashboard" className="hover:text-slate-900 dark:hover:text-white">Dashboard</a></li>
-            <li aria-hidden="true">›</li>
-            <li><a href="/dashboard/listings" className="hover:text-slate-900 dark:hover:text-white">Listings</a></li>
-            <li aria-hidden="true">›</li>
-            <li className="text-slate-900 dark:text-white font-medium">{listing.title}</li>
-            <li aria-hidden="true">›</li>
-            <li className="text-slate-900 dark:text-white">Availability</li>
-          </ol>
-        </nav>
+    <div>
+      {/* Breadcrumb navigation */}
+      <Breadcrumb
+        homeLabel="Dashboard"
+        homeHref="/dashboard"
+        items={[
+          { label: 'Listings', href: '/dashboard/listings' },
+        ]}
+        currentPage="Availability"
+      />
         
-        {/* Listing info card */}
-        <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-4 mb-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-semibold text-slate-900 dark:text-white">
-                {listing.title}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 capitalize">
-                {listing.category.replace('-', ' ')} • Status: {listing.status}
-              </p>
-            </div>
-            <a
-              href={`/dashboard/listings/${listing.id}/edit`}
-              className="text-sm text-primary hover:text-primary-dark dark:text-primary"
-            >
-              Edit Listing
-            </a>
+      {/* Listing info card */}
+      <div className="bg-surface rounded-lg shadow-sm border border-default p-4 mb-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold text-fg">
+              {listing.title}
+            </h1>
+            <p className="text-sm text-fg-muted mt-1 capitalize">
+              {listing.category.replace('-', ' ')} • Status: {listing.status}
+            </p>
+          </div>
+          <a
+            href={`/dashboard/listings/${listing.id}/edit`}
+            className="rounded text-sm font-medium text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
+          >
+            Edit Listing
+          </a>
+        </div>
+      </div>
+        
+      {/* Main content - two column layout on desktop */}
+      <div className="grid xl:grid-cols-2 gap-8">
+        {/* Left: Add slot form */}
+        <div>
+          <div className="bg-surface rounded-lg shadow-sm border border-default p-6">
+            <h2 className="text-lg font-semibold text-fg mb-4">
+              Add Availability Slot
+            </h2>
+            <AddSlotForm listingId={id} />
           </div>
         </div>
-        
-        {/* Main content - two column layout on desktop */}
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* Left: Add slot form */}
-          <div>
-            <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
-                Add Availability Slot
-              </h2>
-              <AddSlotForm listingId={id} />
-            </div>
-          </div>
           
-          {/* Right: Slot list */}
-          <div>
-            <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  Your Availability
-                </h2>
-                <span className="text-sm text-slate-600 dark:text-slate-400">
-                  {slots.length} {slots.length === 1 ? 'slot' : 'slots'}
-                </span>
-              </div>
-              <SlotList slots={slots} listingId={id} />
+        {/* Right: Slot list */}
+        <div>
+          <div className="bg-surface rounded-lg shadow-sm border border-default p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-fg">
+                Your Availability
+              </h2>
+              <span className="text-sm text-fg-muted">
+                {slots.length} {slots.length === 1 ? 'slot' : 'slots'}
+              </span>
             </div>
+            <SlotList slots={slots} listingId={id} />
           </div>
         </div>
       </div>

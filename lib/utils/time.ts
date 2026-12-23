@@ -80,10 +80,10 @@ export function formatAvailabilityDate(
  * @param slots Array of availability slots
  * @returns Map of date strings to slot arrays, sorted chronologically
  */
-export function groupSlotsByDate(
-  slots: Array<{ start_time: string; end_time: string; id: string; is_booked: boolean }>,
-): Map<string, typeof slots> {
-  const grouped = new Map<string, typeof slots>()
+export function groupSlotsByDate<
+  T extends { start_time: string; end_time: string; id: string; is_booked: boolean },
+>(slots: T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>()
 
   for (const slot of slots) {
     // Extract just the date part (YYYY-MM-DD)

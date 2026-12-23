@@ -17,6 +17,8 @@ describe('SellerInfoCard Component', () => {
 
     const nameHeading = screen.getByRole('heading')
     expect(nameHeading).toHaveTextContent('John Smith')
+    expect(nameHeading.tagName).toBe('H3')
+    expect(nameHeading).toHaveTextContent('Hosted by John Smith')
   })
 
   it('displays initials when no avatar provided', () => {
@@ -112,49 +114,26 @@ describe('SellerInfoCard Component', () => {
     expect(stars.length).toBeGreaterThan(0)
   })
 
-  it('renders "Contact Seller" button', () => {
+  it('does not render Contact Seller or Verified seller', () => {
     render(<SellerInfoCard seller={mockSeller} />)
 
-    const button = screen.getByRole('button', {
-      name: /Contact Seller/i,
-    })
-    expect(button).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Contact Seller/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Verified seller/i)).not.toBeInTheDocument()
   })
 
-  it('contact button is disabled for MVP', () => {
+  it('shows messaging-coming-soon copy instead of a disabled contact button', () => {
     render(<SellerInfoCard seller={mockSeller} />)
 
-    const button = screen.getByRole('button', {
-      name: /Contact Seller/i,
-    })
-    expect(button).toBeDisabled()
+    const note = screen.getByText('Messaging is coming soon.')
+    expect(note).toHaveClass('text-fg-muted', 'text-sm')
   })
 
-  it('contact button has tooltip message', () => {
+  it('gives the rating star accessible text', () => {
     render(<SellerInfoCard seller={mockSeller} />)
 
-    const button = screen.getByRole('button', {
-      name: /Contact Seller/i,
-    })
-    expect(button).toHaveAttribute(
-      'title',
-      'Messaging available in a future release',
-    )
-  })
-
-  it('displays verified seller badge', () => {
-    render(<SellerInfoCard seller={mockSeller} />)
-
-    const badge = screen.getByText('Verified seller')
-    expect(badge).toBeInTheDocument()
-  })
-
-  it('displays verification checkmark icon', () => {
-    render(<SellerInfoCard seller={mockSeller} />)
-
-    // Should have a checkmark icon (SVG with path)
-    const verifiedBadge = screen.getByText('Verified seller').closest('div')
-    expect(verifiedBadge?.querySelector('svg')).toBeInTheDocument()
+    expect(screen.getByText('★')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText(/Rated 4\.8 out of 5/)).toBeInTheDocument()
   })
 
   it('renders as aside element for semantics', () => {
@@ -188,11 +167,11 @@ describe('SellerInfoCard Component', () => {
     expect(bioText).toHaveClass('line-clamp-3')
   })
 
-  it('has sticky positioning on large screens', () => {
+  it('is not independently sticky (the booking column wrapper is)', () => {
     const { container } = render(<SellerInfoCard seller={mockSeller} />)
 
     const aside = container.querySelector('aside')
-    expect(aside).toHaveClass('lg:sticky')
+    expect(aside).not.toHaveClass('lg:sticky')
   })
 
   it('renders all seller information in correct order', () => {
@@ -204,7 +183,8 @@ describe('SellerInfoCard Component', () => {
     // Should contain all key information
     expect(textContent).toContain('John Smith')
     expect(textContent).toContain('Experienced photographer')
-    expect(textContent).toContain('Verified seller')
+    expect(textContent).toContain('Messaging is coming soon.')
+    expect(textContent).not.toContain('Verified seller')
   })
 
   it('displays properly formatted rating when review_count > 0', () => {

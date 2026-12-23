@@ -10,6 +10,7 @@ import { ListingCard } from '@/features/listings/components/ListingCard'
 import { CATEGORY_LABELS } from '@/lib/constants/categories'
 import { BackButton } from '@/components/ui/BackButton'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
+import { MapPin, Star } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 // Cache published listings for 5 minutes to improve performance
@@ -104,14 +105,12 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   // Fetch similar listings (same category, excluding current listing)
   const similarListings = await getSimilarListings(listing.category, listing.id, 4)
 
-  const pricePerHour = (listing.price_cents / 100).toFixed(2)
   const categoryLabel =
     CATEGORY_LABELS[listing.category as keyof typeof CATEGORY_LABELS] ||
     listing.category
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      {/* Page Container */}
+    <div className="pb-24 lg:pb-0">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Navigation */}
         <BackButton label="Back to Listings" fallbackHref="/search" />
@@ -123,116 +122,68 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
           currentPage={listing.title}
         />
 
-        {/* Header: Title, Location, Price */}
-        <div className="mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-4">
-            <div>
-              <h1 className="text-4xl font-bold text-slate-900 dark:text-white">
-                {listing.title}
-              </h1>
-              <p className="mt-2 text-lg text-slate-600 dark:text-slate-400">
-                {listing.location}
-              </p>
-            </div>
-
-            {/* Price Badge */}
-            <div className="text-right">
-              <div className="text-3xl font-bold text-slate-900 dark:text-white">
-                ${pricePerHour}
-                <span className="text-lg font-normal text-slate-600 dark:text-slate-400 ml-2">
-                  /hour
-                </span>
-              </div>
-
-              {/* Booking Mode Badge */}
-              <div className="mt-2">
-                <span
-                  className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
-                    listing.booking_mode === 'instant'
-                      ? 'bg-success/10 dark:bg-success/20 text-success'
-                      : 'bg-warning/10 dark:bg-warning/20 text-warning'
-                  }`}
-                >
-                  {listing.booking_mode === 'instant'
-                    ? 'Instant Book'
-                    : 'Request to Book'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Category & Review Preview */}
-          <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-slate-400">
-            <span className="inline-block px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-medium">
+        {/* Header: title, location, category, rating (price lives in the booking panel) */}
+        <header className="mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold text-fg">{listing.title}</h1>
+          <p className="mt-2 flex items-center gap-1.5 text-lg text-fg-muted">
+            <MapPin className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+            {listing.location}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+            <span className="inline-block px-3 py-1 rounded-full bg-surface-muted text-fg font-medium">
               {categoryLabel}
             </span>
-
             {listing.review_count > 0 && (
-              <div className="flex items-center gap-1">
-                <span className="text-warning">★</span>
+              <span className="flex items-center gap-1 text-fg">
+                <Star className="h-4 w-4 fill-warning text-warning" aria-hidden="true" />
+                <span className="sr-only">Rated</span>
                 <span className="font-medium">
-                  {listing.avg_rating.toFixed(1)} ({listing.review_count} reviews)
+                  {listing.avg_rating.toFixed(1)}
+                  <span className="sr-only"> out of 5</span> ({listing.review_count} reviews)
                 </span>
-              </div>
+              </span>
             )}
           </div>
-        </div>
+        </header>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
-          {/* Left Column: Images, Description, Availability (2 cols on lg) */}
-          <div className="lg:col-span-2 space-y-8">
-            {/* Image Gallery */}
-            <Suspense fallback={<ImageGallerySkeleton />}>
-              <ImageGallery images={listing.images} title={listing.title} />
-            </Suspense>
-
-            {/* Description */}
-            {listing.description && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-4">
-                  About this space
-                </h2>
-                <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-                  {listing.description}
-                </p>
-              </div>
-            )}
-
-            {/* Availability + Booking */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <Suspense fallback={<AvailabilityCalendarSkeleton />}>
-                <BookingSection
-                  listingId={listing.id}
-                  bookingMode={listing.booking_mode}
-                  slots={listing.available_slots}
-                  isAuthenticated={Boolean(user)}
-                />
-              </Suspense>
-            </div>
-          </div>
-
-          {/* Right Column: Seller Info (1 col on lg, sticky) */}
-          <div className="lg:col-span-1">
-            <Suspense fallback={<SellerInfoCardSkeleton />}>
-              <SellerInfoCard seller={listing.seller} />
-            </Suspense>
-          </div>
+        {/* Body grid: BookingSection owns lg:grid-cols-3 because picker + panel share selection */}
+        <div className="mb-12">
+          <BookingSection
+            listingId={listing.id}
+            bookingMode={listing.booking_mode}
+            slots={listing.available_slots}
+            isAuthenticated={Boolean(user)}
+            priceCents={listing.price_cents}
+            main={
+              <>
+                <Suspense fallback={<ImageGallerySkeleton />}>
+                  <ImageGallery images={listing.images} title={listing.title} />
+                </Suspense>
+                {listing.description && (
+                  <section className="border-t border-default pt-8">
+                    <h2 className="text-xl font-semibold text-fg mb-4">About this space</h2>
+                    <p className="text-fg whitespace-pre-wrap leading-relaxed">
+                      {listing.description}
+                    </p>
+                  </section>
+                )}
+              </>
+            }
+            aside={<SellerInfoCard seller={listing.seller} />}
+          />
         </div>
 
         {/* You May Also Like Section */}
         {similarListings.length > 0 && (
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">
-              You may also like
-            </h2>
+          <section className="border-t border-default pt-8">
+            <h2 className="text-2xl font-bold text-fg mb-6">You may also like</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {similarListings.map(listing => (
                 <ListingCard key={listing.id} listing={listing} />
               ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
 
@@ -298,36 +249,6 @@ function ImageGallerySkeleton() {
           <div key={i} className="w-20 h-20 bg-slate-200 dark:bg-slate-700 rounded-lg" />
         ))}
       </div>
-    </div>
-  )
-}
-
-function AvailabilityCalendarSkeleton() {
-  return (
-    <div className="space-y-4 animate-pulse">
-      <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-1/3" />
-      {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="space-y-2">
-          <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded" />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function SellerInfoCardSkeleton() {
-  return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 space-y-4 animate-pulse">
-      <div className="flex items-center gap-4">
-        <div className="w-16 h-16 bg-slate-200 dark:bg-slate-700 rounded-full" />
-        <div className="flex-1 space-y-2">
-          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
-          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
-        </div>
-      </div>
-      <div className="h-20 bg-slate-200 dark:bg-slate-700 rounded" />
-      <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded" />
     </div>
   )
 }

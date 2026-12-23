@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { ToastProvider } from '@/components/ui/Toast'
 import { BookingCard } from '../components/BookingCard'
 import type { BuyerBookingListItem } from '../types'
 
@@ -32,20 +33,20 @@ function makeBooking(
 
 describe('BookingCard Component', () => {
   it('renders listing title, location, and the status badge', () => {
-    render(<BookingCard booking={makeBooking({ status: 'confirmed' })} />)
+    render(<BookingCard booking={makeBooking({ status: 'confirmed' })} />, { wrapper: ToastProvider })
 
     expect(screen.getByText('Sunlit Photography Studio')).toBeInTheDocument()
     expect(screen.getByText('Downtown')).toBeInTheDocument()
-    expect(screen.getByText('confirmed')).toBeInTheDocument()
+    expect(screen.getByText('Confirmed')).toBeInTheDocument()
   })
 
   it('renders the formatted amount', () => {
-    render(<BookingCard booking={makeBooking({ amount_cents: 9900 })} />)
+    render(<BookingCard booking={makeBooking({ amount_cents: 9900 })} />, { wrapper: ToastProvider })
     expect(screen.getByText('$99.00')).toBeInTheDocument()
   })
 
   it('renders the slot date and time range', () => {
-    render(<BookingCard booking={makeBooking()} />)
+    render(<BookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
 
     // formatAvailabilityDate produces e.g. "Monday, August 10" (no year)
     expect(screen.getByText(/\w+day, \w+ \d+/i)).toBeInTheDocument()
@@ -56,13 +57,13 @@ describe('BookingCard Component', () => {
   })
 
   it('renders a fallback initials block when there is no image', () => {
-    render(<BookingCard booking={makeBooking()} />)
+    render(<BookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
     expect(screen.getByText('S')).toBeInTheDocument()
   })
 
   it('shows a "Complete payment" CTA for a pending booking', () => {
     const booking = makeBooking({ status: 'pending' })
-    render(<BookingCard booking={booking} />)
+    render(<BookingCard booking={booking} />, { wrapper: ToastProvider })
 
     const link = screen.getByRole('link', { name: 'Complete payment' })
     expect(link).toHaveAttribute('href', `/checkout/${booking.id}`)
@@ -70,7 +71,7 @@ describe('BookingCard Component', () => {
 
   it('shows a "View confirmation" CTA for a confirmed booking', () => {
     const booking = makeBooking({ status: 'confirmed' })
-    render(<BookingCard booking={booking} />)
+    render(<BookingCard booking={booking} />, { wrapper: ToastProvider })
 
     const link = screen.getByRole('link', { name: 'View confirmation' })
     expect(link).toHaveAttribute('href', `/checkout/${booking.id}/success`)
@@ -78,7 +79,7 @@ describe('BookingCard Component', () => {
 
   it('shows a "View confirmation" CTA for a completed booking', () => {
     const booking = makeBooking({ status: 'completed' })
-    render(<BookingCard booking={booking} />)
+    render(<BookingCard booking={booking} />, { wrapper: ToastProvider })
 
     expect(
       screen.getByRole('link', { name: 'View confirmation' }),
@@ -86,32 +87,32 @@ describe('BookingCard Component', () => {
   })
 
   it('shows no CTA link for a cancelled booking', () => {
-    render(<BookingCard booking={makeBooking({ status: 'cancelled' })} />)
+    render(<BookingCard booking={makeBooking({ status: 'cancelled' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('link', { name: 'Complete payment' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'View confirmation' })).not.toBeInTheDocument()
   })
 
   it('shows a "Cancel booking" button for a cancellable pending booking', () => {
-    render(<BookingCard booking={makeBooking({ status: 'pending' })} />)
+    render(<BookingCard booking={makeBooking({ status: 'pending' })} />, { wrapper: ToastProvider })
 
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
   })
 
   it('hides the "Cancel booking" button once the slot has started (can_cancel false)', () => {
-    render(<BookingCard booking={makeBooking({ status: 'pending', can_cancel: false })} />)
+    render(<BookingCard booking={makeBooking({ status: 'pending', can_cancel: false })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 
   it('hides the "Cancel booking" button for a cancelled booking', () => {
-    render(<BookingCard booking={makeBooking({ status: 'cancelled' })} />)
+    render(<BookingCard booking={makeBooking({ status: 'cancelled' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 
   it('shows a "Leave review" button for a completed booking with no review', () => {
-    render(<BookingCard booking={makeBooking({ status: 'completed', has_review: false })} />)
+    render(<BookingCard booking={makeBooking({ status: 'completed', has_review: false })} />, { wrapper: ToastProvider })
 
     expect(
       screen.getByRole('button', { name: 'Leave review' }),
@@ -119,7 +120,7 @@ describe('BookingCard Component', () => {
   })
 
   it('does not show a "Leave review" button once a review already exists', () => {
-    render(<BookingCard booking={makeBooking({ status: 'completed', has_review: true })} />)
+    render(<BookingCard booking={makeBooking({ status: 'completed', has_review: true })} />, { wrapper: ToastProvider })
 
     expect(
       screen.queryByRole('button', { name: 'Leave review' }),
@@ -127,7 +128,7 @@ describe('BookingCard Component', () => {
   })
 
   it('does not show a "Leave review" button for non-completed bookings', () => {
-    render(<BookingCard booking={makeBooking({ status: 'confirmed', has_review: false })} />)
+    render(<BookingCard booking={makeBooking({ status: 'confirmed', has_review: false })} />, { wrapper: ToastProvider })
 
     expect(
       screen.queryByRole('button', { name: 'Leave review' }),

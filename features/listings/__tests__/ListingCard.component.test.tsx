@@ -34,10 +34,52 @@ describe('ListingCard', () => {
 
     expect(screen.getByText('4.8')).toBeInTheDocument()
     expect(screen.getByText('(12)')).toBeInTheDocument()
-    expect(screen.getByText('★')).toBeInTheDocument()
   })
 
-  it('hides rating when no reviews exist', () => {
+  it('link accessible name includes price, mode and rating', () => {
+    render(
+      <ListingCard
+        listing={{ ...mockListing, avg_rating: 4.5, review_count: 12, booking_mode: 'instant' }}
+      />,
+    )
+
+    expect(
+      screen.getByRole('link', {
+        name: 'View details for Modern Photography Studio, $85/hour, Instant Book, rated 4.5 out of 5 from 12 reviews',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('uses the singular "review" for a single review', () => {
+    render(
+      <ListingCard
+        listing={{ ...mockListing, avg_rating: 5, review_count: 1, booking_mode: 'request' }}
+      />,
+    )
+
+    expect(
+      screen.getByRole('link', {
+        name: 'View details for Modern Photography Studio, $85/hour, rated 5.0 out of 5 from 1 review',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('request listing with no reviews ends in new listing and has no Instant Book', () => {
+    render(
+      <ListingCard
+        listing={{ ...mockListing, avg_rating: 0, review_count: 0, booking_mode: 'request' }}
+      />,
+    )
+
+    expect(
+      screen.getByRole('link', {
+        name: 'View details for Modern Photography Studio, $85/hour, new listing',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Instant Book')).not.toBeInTheDocument()
+  })
+
+  it('shows New when there are no reviews', () => {
     const noReviewsListing: ListingSearchResult = {
       ...mockListing,
       review_count: 0,
@@ -46,8 +88,20 @@ describe('ListingCard', () => {
 
     render(<ListingCard listing={noReviewsListing} />)
 
-    expect(screen.queryByText('★')).not.toBeInTheDocument()
+    expect(screen.getByText('New')).toBeInTheDocument()
     expect(screen.queryByText('(0)')).not.toBeInTheDocument()
+  })
+
+  it('shows Instant Book chip for instant listings', () => {
+    render(<ListingCard listing={{ ...mockListing, booking_mode: 'instant' }} />)
+
+    expect(screen.getByText('Instant Book')).toBeInTheDocument()
+  })
+
+  it('no chip for request listings', () => {
+    render(<ListingCard listing={{ ...mockListing, booking_mode: 'request' }} />)
+
+    expect(screen.queryByText('Instant Book')).not.toBeInTheDocument()
   })
 
   it('links to listing detail page', () => {
@@ -88,10 +142,7 @@ describe('ListingCard', () => {
     render(<ListingCard listing={mockListing} />)
 
     const link = screen.getByRole('link')
-    expect(link).toHaveAttribute(
-      'aria-label',
-      'View details for Modern Photography Studio'
-    )
+    expect(link.getAttribute('aria-label')).toMatch(/^View details for Modern Photography Studio/)
   })
 
   it('displays price as short format (no decimals for whole dollars)', () => {

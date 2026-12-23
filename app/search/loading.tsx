@@ -1,8 +1,8 @@
 export default function SearchLoading() {
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-page">
       {/* Header skeleton */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <header className="bg-surface border-b border-default">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="h-10 w-64 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
           <div className="mt-2 h-6 w-96 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
@@ -18,8 +18,8 @@ export default function SearchLoading() {
           </aside>
 
           {/* Grid skeleton */}
-          <main className="lg:col-span-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="lg:col-span-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div
                   key={i}
@@ -34,7 +34,7 @@ export default function SearchLoading() {
                 </div>
               ))}
             </div>
-          </main>
+          </div>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { updateListingStatusAction } from '../actions'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/Toast'
 
 interface ListingStatusToggleProps {
   listingId: string
@@ -18,6 +19,7 @@ export default function ListingStatusToggle({
   const [isPending, startTransition] = useTransition()
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { show } = useToast()
 
   const handleStatusChange = async (newStatus: 'draft' | 'published' | 'archived') => {
     // Clear any previous error
@@ -33,6 +35,10 @@ export default function ListingStatusToggle({
         const result = await updateListingStatusAction(listingId, newStatus)
         if (result.generalError) {
           setErrorMessage(result.generalError)
+        } else if (newStatus === 'published') {
+          show('Listing published')
+        } else if (newStatus === 'archived') {
+          show('Listing archived')
         }
       } catch {
         setErrorMessage('An unexpected error occurred. Please try again.')
@@ -52,7 +58,7 @@ export default function ListingStatusToggle({
           <button
             onClick={() => handleStatusChange('published')}
             disabled={isPending}
-            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 transition-colors"
+            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-fg disabled:opacity-50 transition-colors"
             aria-busy={isPending}
           >
             {isPending ? 'Publishing...' : 'Publish'}
@@ -74,7 +80,8 @@ export default function ListingStatusToggle({
           <button
             onClick={() => handleStatusChange('published')}
             disabled={isPending}
-            className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
+            // Same treatment as Publish: white on success (#16A34A) is only 3.3:1.
+            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-fg disabled:opacity-50 transition-colors"
             aria-busy={isPending}
           >
             {isPending ? 'Re-publishing...' : 'Re-publish'}
@@ -95,7 +102,7 @@ export default function ListingStatusToggle({
         message="Are you sure you want to archive this listing? It will no longer be visible in public search results."
         confirmLabel={isPending ? 'Archiving...' : 'Archive'}
         cancelLabel="Keep listing"
-        confirmDisabled={isPending}
+        loading={isPending}
         onConfirm={handleArchiveConfirmed}
         onCancel={() => setArchiveConfirmOpen(false)}
         isDestructive

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ToastProvider } from '@/components/ui/Toast'
 import { CancelBookingButton } from '../components/CancelBookingButton'
 
 const refreshMock = vi.fn()
@@ -17,14 +18,14 @@ describe('CancelBookingButton Component', () => {
   })
 
   it('renders a Cancel booking button', () => {
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
   })
 
   it('asks for confirmation before sending the cancel request', async () => {
     const user = userEvent.setup()
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
 
     expect(screen.getByRole('dialog')).toHaveTextContent('Cancel this booking?')
@@ -40,7 +41,7 @@ describe('CancelBookingButton Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
 
@@ -61,7 +62,7 @@ describe('CancelBookingButton Component', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await user.click(screen.getByRole('button', { name: 'Keep booking' }))
 
@@ -81,7 +82,7 @@ describe('CancelBookingButton Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
 
@@ -104,7 +105,7 @@ describe('CancelBookingButton Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
 
@@ -122,7 +123,7 @@ describe('CancelBookingButton Component', () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('network down'))
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
 
@@ -149,7 +150,7 @@ describe('CancelBookingButton Component', () => {
       })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<CancelBookingButton bookingId={BOOKING_ID} />)
+    render(<CancelBookingButton bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
 
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))

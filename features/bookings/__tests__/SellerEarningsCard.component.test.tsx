@@ -34,7 +34,7 @@ describe('SellerEarningsCard Component', () => {
 
     expect(screen.getByText('Sunlit Photography Studio')).toBeInTheDocument()
     expect(screen.getByText('Downtown')).toBeInTheDocument()
-    expect(screen.getByText('completed')).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
     expect(screen.getByText(/Booked by/)).toBeInTheDocument()
     expect(screen.getByText('Devon Renter')).toBeInTheDocument()
   })

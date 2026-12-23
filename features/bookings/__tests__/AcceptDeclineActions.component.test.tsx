@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ToastProvider } from '@/components/ui/Toast'
 import { AcceptDeclineActions } from '../components/AcceptDeclineActions'
 
 const refreshMock = vi.fn()
@@ -17,7 +18,7 @@ describe('AcceptDeclineActions Component', () => {
   })
 
   it('renders Accept and Decline buttons', () => {
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
   })
@@ -30,7 +31,7 @@ describe('AcceptDeclineActions Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Accept' }))
 
     await waitFor(() => {
@@ -53,7 +54,7 @@ describe('AcceptDeclineActions Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Decline' }))
 
     await waitFor(() => {
@@ -78,7 +79,7 @@ describe('AcceptDeclineActions Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Accept' }))
 
     await waitFor(() => {
@@ -99,7 +100,7 @@ describe('AcceptDeclineActions Component', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Decline' }))
 
     await waitFor(() => {
@@ -117,7 +118,7 @@ describe('AcceptDeclineActions Component', () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('network down'))
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     await user.click(screen.getByRole('button', { name: 'Accept' }))
 
     await waitFor(() => {
@@ -146,7 +147,7 @@ describe('AcceptDeclineActions Component', () => {
       })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<AcceptDeclineActions bookingId={BOOKING_ID} />)
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
     const acceptButton = screen.getByRole('button', { name: 'Accept' })
 
     await user.click(acceptButton)

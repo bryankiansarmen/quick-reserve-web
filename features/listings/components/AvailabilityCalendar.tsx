@@ -1,29 +1,33 @@
 'use client'
 
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { Check } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import { formatTimeRange, formatAvailabilityDate, groupSlotsByDate } from '@/lib/utils/time'
 import type { AvailabilitySlot } from '../types'
+
+/** Dates shown before the "Show more dates" button. */
+const INITIAL_DATE_COUNT = 5
 
 interface AvailabilityCalendarProps {
   slots: AvailabilitySlot[]
   totalSlots?: number // Total slots for this listing (booked + available)
   selectedSlotId?: string | null // ID of the currently selected slot
-  onSlotSelect?: (slotId: string) => void // Called when an available slot is clicked
+  onSlotSelect?: (slotId: string) => void // Called when an available slot is chosen
 }
 
 /**
- * AvailabilityCalendar: Display available time slots grouped by date.
+ * AvailabilityCalendar: Display time slots grouped by date.
  *
- * Features:
- * - Groups slots by date in chronological order
- * - Formats dates as "Monday, July 28"
- * - Displays time ranges using user's locale
- * - Visual distinction for booked vs available slots
- * - Empty state message distinguishes between "no slots" vs "all booked"
- * - Responsive layout
- * - Optional interactive slot selection (when `onSlotSelect` is provided)
+ * - Read-only mode (no `onSlotSelect`): one row per slot with an Available/Booked badge.
+ * - Selectable mode: each date is a `radiogroup` (labelled by the date heading) of
+ *   chip radios. Roving tabindex: Arrow keys move between free chips, Space/Enter
+ *   selects. Booked chips are `aria-disabled` and skipped.
+ * - Only the first 5 dates show until "Show more dates (N)" is pressed.
  *
  * Used in:
- * - Listing detail page
+ * - Listing detail page (via BookingSection)
  */
 export function AvailabilityCalendar({
   slots,
@@ -31,107 +35,238 @@ export function AvailabilityCalendar({
   selectedSlotId = null,
   onSlotSelect,
 }: AvailabilityCalendarProps) {
+  const [showAll, setShowAll] = useState(false)
+  const baseId = useId()
+  const headingIdFor = (index: number) => `${baseId}-date-${index}`
+
   if (!slots || slots.length === 0) {
     return (
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-8 text-center">
-        <p className="text-slate-600 dark:text-slate-400">
-          {totalSlots > 0
-            ? 'All upcoming slots for the next 30 days are currently booked. Check back soon!'
-            : 'No upcoming availability for the next 30 days'}
-        </p>
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold text-fg">Availability</h2>
+        <div className="rounded-2xl border border-default bg-surface-muted p-8 text-center">
+          <p className="text-fg-muted">
+            {totalSlots > 0
+              ? 'All upcoming slots for the next 30 days are currently booked. Check back soon!'
+              : 'No upcoming availability for the next 30 days'}
+          </p>
+        </div>
       </div>
     )
   }
 
-  const slotsByDate = groupSlotsByDate(slots)
+  const dateEntries = Array.from(groupSlotsByDate(slots).entries())
+  const visibleEntries = showAll ? dateEntries : dateEntries.slice(0, INITIAL_DATE_COUNT)
+  const hiddenCount = dateEntries.length - visibleEntries.length
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
-        Availability
-      </h2>
+      <h2 className="text-xl font-semibold text-fg">Availability</h2>
 
-      <div className="space-y-4">
-        {Array.from(slotsByDate.entries()).map(([dateStr, dateSlots]) => (
-          <div key={dateStr} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-            {/* Date header */}
-            <div className="bg-slate-50 dark:bg-slate-800 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="font-semibold text-slate-900 dark:text-white">
-                {formatAvailabilityDate(dateStr, 'long')}
-              </h3>
-            </div>
+      <div className={onSlotSelect ? 'space-y-6' : 'space-y-4'}>
+        {visibleEntries.map(([dateStr, dateSlots], index) => {
+          const headingId = headingIdFor(index)
+          // The first revealed heading receives focus after "Show more dates".
+          const headingTabIndex = index === INITIAL_DATE_COUNT ? -1 : undefined
+          const dateLabel = formatAvailabilityDate(dateStr, 'long')
 
-            {/* Time slots for this date */}
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {dateSlots.map((slot, index) => {
-                const isSelected = selectedSlotId === slot.id
-                const isSelectable = !slot.is_booked && onSlotSelect
-                const isFirstSlot = index === 0
-                const isLastSlot = index === dateSlots.length - 1
+          if (onSlotSelect) {
+            return (
+              <div key={dateStr}>
+                <h3
+                  id={headingId}
+                  tabIndex={headingTabIndex}
+                  className="mb-3 rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2 focus:ring-offset-page"
+                >
+                  {dateLabel}
+                </h3>
+                <SlotRadioGroup
+                  labelledBy={headingId}
+                  slots={dateSlots}
+                  selectedSlotId={selectedSlotId}
+                  onSlotSelect={onSlotSelect}
+                />
+              </div>
+            )
+          }
 
-                const rowContent = (
-                  <>
-                    {/* Time range */}
-                    <span className="text-slate-900 dark:text-slate-50 font-medium">
-                      {formatTimeRange(slot.start_time, slot.end_time)}
-                    </span>
+          return (
+            <ReadOnlyDate
+              key={dateStr}
+              dateLabel={dateLabel}
+              slots={dateSlots}
+              headingId={headingId}
+              headingTabIndex={headingTabIndex}
+            />
+          )
+        })}
+      </div>
 
-                    {/* Status badge */}
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        slot.is_booked
-                          ? 'bg-slate-300 dark:bg-slate-600 text-slate-700 dark:text-slate-200'
-                          : isSelected
-                            ? 'bg-primary text-white'
-                            : 'bg-success/10 dark:bg-success/20 text-success'
-                      }`}
-                    >
-                      {slot.is_booked ? 'Booked' : 'Available'}
-                    </span>
-                  </>
-                )
+      {hiddenCount > 0 && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            // The button unmounts on reveal; move focus to the first newly shown
+            // date so it does not drop to <body>.
+            flushSync(() => setShowAll(true))
+            document.getElementById(headingIdFor(INITIAL_DATE_COUNT))?.focus()
+          }}
+        >
+          Show more dates ({hiddenCount})
+        </Button>
+      )}
+    </div>
+  )
+}
 
-                const rowClassName = `px-4 py-3 flex items-center justify-between transition-colors ${
-                  slot.is_booked
-                    ? 'bg-slate-50 dark:bg-slate-800 opacity-60'
-                    : ''
-                }`
+function SlotRadioGroup({
+  labelledBy,
+  slots,
+  selectedSlotId,
+  onSlotSelect,
+}: {
+  labelledBy: string
+  slots: AvailabilitySlot[]
+  selectedSlotId: string | null
+  onSlotSelect: (slotId: string) => void
+}) {
+  const chipRefs = useRef(new Map<string, HTMLButtonElement>())
+  const freeSlots = slots.filter(slot => !slot.is_booked)
+  const selectedInGroup = freeSlots.find(slot => slot.id === selectedSlotId)
+  const [activeId, setActiveId] = useState<string | null>(null)
 
-                if (isSelectable) {
-                  // Determine border radius based on position
-                  const getBorderRadius = () => {
-                    if (isFirstSlot && isLastSlot) return '0 0 1rem 1rem' // Only slot
-                    if (isFirstSlot) return '0' // First slot - no radius (header has top radius)
-                    if (isLastSlot) return '0 0 1rem 1rem' // Last slot - bottom radius
-                    return '0' // Middle slots - no radius
-                  }
+  // The single tabbable chip (APG radio group): the checked chip, else the last
+  // focused free chip, else the first free one.
+  const tabbableId =
+    selectedInGroup?.id ??
+    (activeId && freeSlots.some(slot => slot.id === activeId) ? activeId : null) ??
+    freeSlots[0]?.id ??
+    null
 
-                  return (
-                    <button
-                      key={slot.id}
-                      type="button"
-                      onClick={() => onSlotSelect(slot.id)}
-                      aria-pressed={isSelected}
-                      aria-label={`Select ${formatTimeRange(slot.start_time, slot.end_time)}`}
-                      className={`${rowClassName} w-full text-left cursor-pointer transition-all focus:outline-none ${
-                        isSelected 
-                          ? 'bg-primary/10 dark:bg-primary/20 shadow-[inset_0_0_0_2px_rgb(37_99_235)] dark:shadow-[inset_0_0_0_2px_rgb(37_99_235)]' 
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800'
-                      }`}
-                      style={isSelected ? { borderRadius: getBorderRadius() } : undefined}
-                    >
-                      {rowContent}
-                    </button>
-                  )
-                }
+  function moveFocus(fromId: string, step: 1 | -1) {
+    const index = freeSlots.findIndex(slot => slot.id === fromId)
+    if (index === -1 || freeSlots.length === 0) return
+    const next = freeSlots[(index + step + freeSlots.length) % freeSlots.length]
+    setActiveId(next.id)
+    chipRefs.current.get(next.id)?.focus()
+  }
 
-                return (
-                  <div key={slot.id} className={rowClassName}>
-                    {rowContent}
-                  </div>
-                )
-              })}
-            </div>
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, slot: AvailabilitySlot) {
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        event.preventDefault()
+        moveFocus(slot.id, 1)
+        break
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        event.preventDefault()
+        moveFocus(slot.id, -1)
+        break
+      case ' ':
+      case 'Enter':
+        // Handled here (not via the native click) so selection fires once, on keydown.
+        event.preventDefault()
+        if (!slot.is_booked) onSlotSelect(slot.id)
+        break
+    }
+  }
+
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+    >
+      {slots.map(slot => {
+        const isSelected = !slot.is_booked && slot.id === selectedSlotId
+        const timeRange = formatTimeRange(slot.start_time, slot.end_time)
+
+        const stateClasses = slot.is_booked
+          ? 'cursor-not-allowed border-dashed border-default bg-surface text-fg-muted'
+          : isSelected
+            ? 'border-primary bg-primary text-white'
+            : 'border-default bg-surface text-fg hover:border-primary'
+
+        return (
+          <button
+            key={slot.id}
+            ref={node => {
+              if (node) chipRefs.current.set(slot.id, node)
+              else chipRefs.current.delete(slot.id)
+            }}
+            type="button"
+            role="radio"
+            aria-checked={isSelected}
+            aria-disabled={slot.is_booked || undefined}
+            tabIndex={slot.id === tabbableId ? 0 : -1}
+            onClick={() => {
+              if (!slot.is_booked) onSlotSelect(slot.id)
+            }}
+            onFocus={() => {
+              if (!slot.is_booked) setActiveId(slot.id)
+            }}
+            onKeyDown={event => handleKeyDown(event, slot)}
+            className={`relative flex min-h-11 flex-col items-start rounded-lg border-2 px-3 py-2 text-left transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fg focus-visible:ring-offset-2 focus-visible:ring-offset-page ${stateClasses}`}
+          >
+            <span className={`pr-5 text-sm font-medium ${slot.is_booked ? 'line-through' : ''}`}>
+              {timeRange}
+            </span>
+            <span className="text-xs">{slot.is_booked ? 'Booked' : 'Available'}</span>
+            {isSelected && (
+              <Check
+                aria-hidden="true"
+                className="absolute right-2 top-2 h-4 w-4 motion-safe:animate-[chip-check-in_150ms_ease-out]"
+              />
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function ReadOnlyDate({
+  dateLabel,
+  slots,
+  headingId,
+  headingTabIndex,
+}: {
+  dateLabel: string
+  slots: AvailabilitySlot[]
+  headingId: string
+  headingTabIndex?: number
+}) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-default bg-surface">
+      <div className="border-b border-default bg-surface-muted px-4 py-3">
+        <h3
+          id={headingId}
+          tabIndex={headingTabIndex}
+          className="rounded font-semibold text-fg focus:outline-none focus:ring-2 focus:ring-primary-fg focus:ring-offset-2 focus:ring-offset-surface-muted"
+        >
+          {dateLabel}
+        </h3>
+      </div>
+      <div className="divide-y [&>*]:border-default">
+        {slots.map(slot => (
+          <div
+            key={slot.id}
+            className={`flex items-center justify-between px-4 py-3 ${
+              slot.is_booked ? 'bg-surface-muted' : ''
+            }`}
+          >
+            <span className={`font-medium ${slot.is_booked ? 'text-fg-muted line-through' : 'text-fg'}`}>
+              {formatTimeRange(slot.start_time, slot.end_time)}
+            </span>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                slot.is_booked
+                  ? 'bg-surface text-fg-muted'
+                  : 'bg-success/10 text-fg dark:bg-success/20'
+              }`}
+            >
+              {slot.is_booked ? 'Booked' : 'Available'}
+            </span>
           </div>
         ))}
       </div>

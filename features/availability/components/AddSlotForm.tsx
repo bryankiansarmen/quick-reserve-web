@@ -1,6 +1,8 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Field, Input } from '@/components/ui/Field'
 import { addSlotAction } from '../actions'
 import { formatTimeRange, formatDuration } from '@/features/listings/validation'
 import type { SlotActionState } from '@/features/listings/types'
@@ -9,31 +11,7 @@ interface AddSlotFormProps {
   listingId: string
 }
 
-function FieldError({ messages }: { messages?: string[] }) {
-  if (!messages?.length) return null
-  return (
-    <p className="mt-1 text-xs text-red-600 dark:text-red-400" aria-live="polite">
-      {messages[0]}
-    </p>
-  )
-}
-
-const inputBase =
-  'mt-1 block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ' +
-  'placeholder-slate-400 shadow-sm focus:outline-none focus:ring-2 ' +
-  'dark:bg-slate-800 dark:text-white dark:placeholder-slate-500'
-
-const inputNormal =
-  inputBase +
-  ' border-slate-300 focus:border-primary focus:ring-primary dark:border-slate-700'
-
-const inputError =
-  inputBase +
-  ' border-red-500 focus:border-red-500 focus:ring-red-500 dark:border-red-500'
-
-function inputClass(hasError: boolean) {
-  return hasError ? inputError : inputNormal
-}
+const req = <span className="text-danger dark:text-red-400" aria-hidden="true">*</span>
 
 export function AddSlotForm({ listingId }: AddSlotFormProps) {
   const [state, formAction, isPending] = useActionState<SlotActionState | null, FormData>(
@@ -150,71 +128,37 @@ export function AddSlotForm({ listingId }: AddSlotFormProps) {
         </div>
       )}
 
-      <div>
-        <label htmlFor="start_time" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-          Start time <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="start_time"
+      <Field id="start_time" label={<>Start time {req}</>} error={errors.start_time?.[0]}>
+        <Input
           name="start_time"
           type="datetime-local"
           required
           min={minDateTime}
           value={startTime}
           onChange={(e) => handleStartTimeChange(e.target.value)}
-          className={inputClass(!!errors.start_time)}
-          aria-describedby={errors.start_time ? 'start-time-error' : undefined}
         />
-        {errors.start_time && <FieldError messages={errors.start_time} />}
-      </div>
+      </Field>
 
       <div>
-        <label htmlFor="end_time" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-          End time <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="end_time"
-          name="end_time"
-          type="datetime-local"
-          required
-          min={startTime || minDateTime}
-          value={endTime}
-          onChange={(e) => setEndTime(e.target.value)}
-          className={inputClass(!!errors.end_time)}
-          aria-describedby={errors.end_time ? 'end-time-error' : undefined}
-        />
-        {errors.end_time && <FieldError messages={errors.end_time} />}
+        <Field id="end_time" label={<>End time {req}</>} error={errors.end_time?.[0]}>
+          <Input
+            name="end_time"
+            type="datetime-local"
+            required
+            min={startTime || minDateTime}
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+          />
+        </Field>
 
         {durationPreview && (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Duration: {durationPreview}
-          </p>
+          <p className="mt-1 text-xs text-fg-muted">Duration: {durationPreview}</p>
         )}
       </div>
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-      >
-        {isPending && (
-          <svg
-            className="h-4 w-4 animate-spin"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-            />
-          </svg>
-        )}
-        {isPending ? 'Adding slot...' : 'Add Slot'}
-      </button>
+      <Button type="submit" fullWidth loading={isPending} loadingLabel="Adding slot…">
+        Add Slot
+      </Button>
     </form>
   )
 }
