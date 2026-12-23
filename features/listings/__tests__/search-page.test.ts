@@ -58,7 +58,7 @@ beforeEach(() => {
 
 describe('searchListings — mocked Supabase', () => {
   it('returns paginated results with correct structure', async () => {
-    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() }]
+    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() }]
     mockListingsCount = 1
 
     const filters: ListingSearchParams = { sort: 'newest', page: 1 }
@@ -83,6 +83,7 @@ describe('searchListings — mocked Supabase', () => {
       price_cents: 5000,
       location: 'LA',
       images: ['img.jpg'],
+      booking_mode: 'request',
       created_at: new Date().toISOString(),
     }]
     mockListingsCount = 1
@@ -103,9 +104,9 @@ describe('searchListings — mocked Supabase', () => {
 
   it('respects pageSize parameter', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 1000, location: 'LA', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 2000, location: 'NY', images: [], created_at: new Date().toISOString() },
-      { id: '3', title: 'C', price_cents: 3000, location: 'SF', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 1000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 2000, location: 'NY', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '3', title: 'C', price_cents: 3000, location: 'SF', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 3
 
@@ -140,8 +141,8 @@ describe('searchListings — mocked Supabase', () => {
 
   it('filters by price range correctly', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 7500, location: 'NY', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 7500, location: 'NY', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 2
 
@@ -156,8 +157,8 @@ describe('searchListings — mocked Supabase', () => {
 
   it('respects sort order', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 10000, location: 'NY', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 10000, location: 'NY', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 2
 
@@ -178,8 +179,8 @@ describe('searchListings — mocked Supabase', () => {
 
   it('handles location filter with ILIKE search', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'Los Angeles', images: [], created_at: new Date().toISOString() },
-      { id: '2', title: 'B', price_cents: 10000, location: 'Los Gatos', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'Los Angeles', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
+      { id: '2', title: 'B', price_cents: 10000, location: 'Los Gatos', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 2
 
@@ -204,7 +205,7 @@ describe('searchListings — mocked Supabase', () => {
 
   it('combines multiple filters correctly', async () => {
     mockListingsData = [
-      { id: '1', title: 'A', price_cents: 5000, location: 'Las Vegas', images: [], created_at: new Date().toISOString() },
+      { id: '1', title: 'A', price_cents: 5000, location: 'Las Vegas', images: [], booking_mode: 'instant', created_at: new Date().toISOString() },
     ]
     mockListingsCount = 1
 
@@ -227,7 +228,7 @@ describe('searchListings — mocked Supabase', () => {
   })
 
   it('returns placeholder ratings (0) until reviews table is populated', async () => {
-    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], created_at: new Date().toISOString() }]
+    mockListingsData = [{ id: '1', title: 'Test', price_cents: 5000, location: 'LA', images: [], booking_mode: 'instant', created_at: new Date().toISOString() }]
     mockListingsCount = 1
 
     const filters: ListingSearchParams = { sort: 'newest', page: 1 }

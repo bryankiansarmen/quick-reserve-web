@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from 'next/server'
 import { apiError, logApiError, parseBody } from '@/lib/api/responses'
 import { createClient } from '@/lib/supabase/server'
+import type { Json } from '@/lib/supabase/database.types'
 import { cancelStripePaymentIntent } from '@/lib/stripe/cancel-payment-intent'
 import { capturePaymentIntent } from '@/lib/stripe/capture-payment-intent'
 import { updateBookingSchema } from '@/features/bookings/validation'
@@ -88,6 +89,38 @@ interface CancelBookingResult {
   previous_status: 'pending' | 'confirmed'
   stripe_payment_intent_id: string | null
   cancelled_by: 'buyer' | 'seller'
+}
+
+type JsonObject = { [key: string]: Json | undefined }
+
+function isJsonObject(value: Json): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * The booking functions return jsonb, which the generated types call Json.
+ * These read the fields the route uses and return null for any other shape,
+ * which the callers treat as a failed call.
+ */
+function parseSellerDecision(data: Json): SellerDecisionResult | null {
+  if (!isJsonObject(data)) return null
+  const paymentIntentId = data.stripe_payment_intent_id
+  return {
+    stripe_payment_intent_id: typeof paymentIntentId === 'string' ? paymentIntentId : null,
+  }
+}
+
+function parseCancelResult(data: Json): CancelBookingResult | null {
+  if (!isJsonObject(data)) return null
+  const { previous_status, stripe_payment_intent_id, cancelled_by } = data
+  if (previous_status !== 'pending' && previous_status !== 'confirmed') return null
+  if (cancelled_by !== 'buyer' && cancelled_by !== 'seller') return null
+  return {
+    previous_status,
+    stripe_payment_intent_id:
+      typeof stripe_payment_intent_id === 'string' ? stripe_payment_intent_id : null,
+    cancelled_by,
+  }
 }
 
 const HOLD_EXPIRED_MESSAGE =
@@ -203,12 +236,13 @@ async function handleAcceptance(
   id: string,
 ): Promise<NextResponse> {
   const { data, error } = await supabase.rpc('accept_booking', { p_booking_id: id })
+  const decision = error || !data ? null : parseSellerDecision(data)
 
-  if (error || !data) {
+  if (!decision) {
     return dbErrorResponse('accept', id, error)
   }
 
-  const { stripe_payment_intent_id: paymentIntentId } = data as SellerDecisionResult
+  const paymentIntentId = decision.stripe_payment_intent_id
 
   if (!paymentIntentId) {
     logApiError('booking_accept_missing_payment_intent', { bookingId: id })
@@ -242,12 +276,13 @@ async function handleDecline(
   id: string,
 ): Promise<NextResponse> {
   const { data, error } = await supabase.rpc('decline_booking', { p_booking_id: id })
+  const decision = error || !data ? null : parseSellerDecision(data)
 
-  if (error || !data) {
+  if (!decision) {
     return dbErrorResponse('decline', id, error)
   }
 
-  const { stripe_payment_intent_id: paymentIntentId } = data as SellerDecisionResult
+  const paymentIntentId = decision.stripe_payment_intent_id
   afterReply('booking_decline_release_failed', id, {
     stripe_cancel: () => cancelStripePaymentIntent(id, paymentIntentId),
   })
@@ -271,14 +306,14 @@ async function handleCancellation(
 ): Promise<NextResponse> {
   const { data, error } = await supabase.rpc('cancel_booking', {
     p_booking_id: id,
-    p_expected_status: expectedStatus ?? null,
+    // Left out when absent: the function's default is null.
+    p_expected_status: expectedStatus,
   })
+  const result = error || !data ? null : parseCancelResult(data)
 
-  if (error || !data) {
+  if (!result) {
     return dbErrorResponse('cancel', id, error)
   }
-
-  const result = data as CancelBookingResult
 
   const tasks: Record<string, () => Promise<unknown>> = {
     // Best-effort: the webhook service emails both parties.

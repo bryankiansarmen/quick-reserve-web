@@ -45,7 +45,7 @@ export interface ListingSearchResult {
   images: string[]
   avg_rating: number // Placeholder 0 (bookings/reviews)
   review_count: number // Placeholder 0
-  booking_mode?: 'instant' | 'request'
+  booking_mode?: BookingMode
 }
 
 export interface PaginatedListingsResponse {
@@ -56,6 +56,12 @@ export interface PaginatedListingsResponse {
     total: number
   }
 }
+
+export const BOOKING_MODES = ['instant', 'request'] as const
+export type BookingMode = (typeof BOOKING_MODES)[number]
+
+export const LISTING_STATUSES = ['draft', 'published', 'archived'] as const
+export type ListingStatus = (typeof LISTING_STATUSES)[number]
 
 // Detail page types
 
@@ -69,8 +75,8 @@ export interface ListingDetail {
   lat: number | null
   lng: number | null
   images: string[]
-  booking_mode: 'instant' | 'request'
-  status: 'draft' | 'published' | 'archived'
+  booking_mode: BookingMode
+  status: ListingStatus
   created_at: string
   seller: {
     id: string

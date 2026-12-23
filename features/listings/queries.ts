@@ -1,25 +1,31 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
-import type {
-  ListingSearchParams,
-  ListingSearchResult,
-  PaginatedListingsResponse,
-  ListingDetail,
+import type { Tables } from '@/lib/supabase/database.types'
+import { narrowColumn } from '@/lib/supabase/narrow'
+import {
+  BOOKING_MODES,
+  LISTING_STATUSES,
+  type ListingSearchParams,
+  type ListingSearchResult,
+  type PaginatedListingsResponse,
+  type ListingDetail,
 } from './types'
 
 export const SEARCH_COLUMNS =
   'id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode'
 
-type SearchRow = {
-  id: string
-  title: string
-  price_cents: number
-  location: string
-  images: string[] | null
-  avg_rating: number | string | null
-  review_count: number | string | null
-  booking_mode?: 'instant' | 'request' | null
-}
+/** The columns SEARCH_COLUMNS selects, typed from the generated view row. */
+type SearchRow = Pick<
+  Tables<'published_listings_with_rating'>,
+  | 'id'
+  | 'title'
+  | 'price_cents'
+  | 'location'
+  | 'images'
+  | 'avg_rating'
+  | 'review_count'
+  | 'booking_mode'
+>
 
 /** Map a row of published_listings_with_rating to the shape the UI renders. */
 export function toListingSearchResult(row: SearchRow): ListingSearchResult {
@@ -31,7 +37,7 @@ export function toListingSearchResult(row: SearchRow): ListingSearchResult {
     images: row.images || [],
     avg_rating: Number(row.avg_rating ?? 0),
     review_count: Number(row.review_count ?? 0),
-    booking_mode: row.booking_mode ?? undefined,
+    booking_mode: narrowColumn(BOOKING_MODES, row.booking_mode, 'listings.booking_mode'),
   }
 }
 
@@ -72,7 +78,10 @@ export async function searchListings(
     : SEARCH_COLUMNS
   let query = supabase
     .from('published_listings_with_rating')
-    .select(columns, { count: 'exact' })
+    // The select string is built at runtime, so postgrest-js cannot infer the
+    // row type: SearchRow is stated once here. The date embed adds a field the
+    // mapper ignores.
+    .select<string, SearchRow>(columns, { count: 'exact' })
     .eq('status', 'published')
 
   if (date) {
@@ -148,7 +157,7 @@ export async function searchListings(
   }
 
   return {
-    data: ((data ?? []) as unknown as SearchRow[]).map(toListingSearchResult),
+    data: (data ?? []).map(toListingSearchResult),
     pagination: {
       page,
       pageSize,
@@ -212,10 +221,8 @@ export const getListingDetail = cache(async function getListingDetail(
     return null
   }
 
-  // Extract the seller profile (it's in the profiles field as a single object)
-  const sellerData = Array.isArray(listing.profiles)
-    ? listing.profiles[0]
-    : listing.profiles
+  // The seller profile: listings.seller_id is a to-one relationship.
+  const sellerData = listing.profiles
 
   if (!sellerData || !sellerData.id) {
     console.error('[getListingDetail] Invalid seller data structure for listing:', listingId, { sellerData })
@@ -288,8 +295,8 @@ export const getListingDetail = cache(async function getListingDetail(
     lat: listing.lat,
     lng: listing.lng,
     images: listing.images || [],
-    booking_mode: listing.booking_mode,
-    status: listing.status,
+    booking_mode: narrowColumn(BOOKING_MODES, listing.booking_mode, 'listings.booking_mode'),
+    status: narrowColumn(LISTING_STATUSES, listing.status, 'listings.status'),
     created_at: listing.created_at,
     seller: {
       id: sellerData.id,

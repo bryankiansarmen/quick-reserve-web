@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from './database.types'
 
 /**
  * Anonymous Supabase client for data that is the same for every visitor.
@@ -9,8 +10,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
  * forbids reading request data. Row-level security applies as for a
  * signed-out visitor.
  */
-export function createPublicClient(): SupabaseClient {
-  return createClient(
+export function createPublicClient(): SupabaseClient<Database> {
+  return createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {

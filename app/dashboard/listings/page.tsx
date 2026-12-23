@@ -121,7 +121,7 @@ export default async function SellerListingsPage() {
                   <ListingStatusToggle
                     listingId={listing.id}
                     currentStatus={listing.status as 'draft' | 'published' | 'archived'}
-                    hasImages={listing.images && listing.images.length > 0}
+                    hasImages={(listing.images?.length ?? 0) > 0}
                   />
                   <Link
                     href={`/dashboard/listings/${listing.id}/edit`}
@@ -135,11 +135,11 @@ export default async function SellerListingsPage() {
                   >
                     Availability
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                      ((listing.slot_count as unknown as { count: number }[])?.[0]?.count ?? 0) === 0
+                      (listing.slot_count[0]?.count ?? 0) === 0
                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400'
                         : 'bg-surface-muted text-fg-muted'
                     }`}>
-                      {((listing.slot_count as unknown as { count: number }[])?.[0]?.count ?? 0)}
+                      {listing.slot_count[0]?.count ?? 0}
                     </span>
                   </Link>
                 </div>

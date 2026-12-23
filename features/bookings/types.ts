@@ -1,9 +1,12 @@
-export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed'
+export const BOOKING_STATUSES = ['pending', 'confirmed', 'cancelled', 'completed'] as const
+export type BookingStatus = (typeof BOOKING_STATUSES)[number]
 
 /** How a booking is charged: at checkout, or on acceptance after a card hold. */
-export type CaptureMethod = 'automatic' | 'manual'
+export const CAPTURE_METHODS = ['automatic', 'manual'] as const
+export type CaptureMethod = (typeof CAPTURE_METHODS)[number]
 
-export type CancelReason = 'buyer_cancelled' | 'seller_cancelled' | 'declined' | 'expired'
+export const CANCEL_REASONS = ['buyer_cancelled', 'seller_cancelled', 'declined', 'expired'] as const
+export type CancelReason = (typeof CANCEL_REASONS)[number]
 
 export interface Booking {
   id: string
@@ -120,7 +123,8 @@ export interface SellerBookingsList {
   other: SellerBookingListItem[]
 }
 
-export type SellerEarningBookingStatus = 'confirmed' | 'completed'
+export const SELLER_EARNING_BOOKING_STATUSES = ['confirmed', 'completed'] as const
+export type SellerEarningBookingStatus = (typeof SELLER_EARNING_BOOKING_STATUSES)[number]
 
 export interface SellerEarningsBooking {
   id: string

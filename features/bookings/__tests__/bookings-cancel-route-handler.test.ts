@@ -99,7 +99,7 @@ describe('PATCH /api/bookings/[id] — cancel action (Task 4.4.1)', () => {
     expect(body).toEqual({ data: { id: BOOKING_ID, status: 'cancelled' } })
     expect(m.mockRpc).toHaveBeenCalledWith('cancel_booking', {
       p_booking_id: BOOKING_ID,
-      p_expected_status: null,
+      p_expected_status: undefined,
     })
     expect(m.mockCancelPaymentIntent).toHaveBeenCalledWith('pi_test_123')
     expect(m.mockNotifyBookingCancelled).toHaveBeenCalledWith(BOOKING_ID, 'buyer')
