@@ -144,6 +144,7 @@ describe('verifySlotAvailability', () => {
     expect(result!.listing_id).toBe(listing.id)
     expect(result!.listing_price_cents).toBe(listing.price_cents)
     expect(result!.listing_title).toBe(listing.title)
+    expect(result!.booking_mode).toBe('instant')
     expect(result!.seller_id).toBe(seller.id)
   })
 
@@ -215,6 +216,51 @@ describe('verifySlotAvailability', () => {
 })
 
 describe('createPendingBooking', () => {
+  it('stores manual capture for a request listing', async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('cpb-req')
+    const { client: buyerClient, user: buyer } = await signUpBuyer('cpb-req')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
+    const slot = await createSlot(sellerClient, listing.id)
+
+    const verified = await verifySlotAvailability(buyerClient, listing.id, slot.id)
+    expect(verified!.booking_mode).toBe('request')
+
+    const { data, error } = await createPendingBooking(buyerClient, {
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      stripe_payment_intent_id: `pi_test_req_${Date.now()}`,
+      amount_cents: 5000,
+      capture_method: 'manual',
+    })
+
+    expect(error).toBeNull()
+    expect((data as unknown as { capture_method: string }).capture_method).toBe('manual')
+  })
+
+  it('rejects automatic capture on a request listing (42501)', async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('cpb-mismatch')
+    const { client: buyerClient, user: buyer } = await signUpBuyer('cpb-mismatch')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
+    const slot = await createSlot(sellerClient, listing.id)
+
+    const { error } = await createPendingBooking(buyerClient, {
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      stripe_payment_intent_id: `pi_test_mm_${Date.now()}`,
+      amount_cents: 5000,
+      capture_method: 'automatic',
+    })
+
+    expect(error!.code).toBe('42501')
+  })
+
+
   it('creates a pending booking with valid data', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('cpb-create')
     const { client: buyerClient, user: buyer } = await signUpBuyer('cpb-create')
@@ -230,6 +276,7 @@ describe('createPendingBooking', () => {
       slot_id: slot.id,
       stripe_payment_intent_id: piId,
       amount_cents: 5000,
+      capture_method: 'automatic',
     })
 
     expect(error).toBeNull()
@@ -257,6 +304,7 @@ describe('createPendingBooking', () => {
       slot_id: slot.id,
       stripe_payment_intent_id: `pi_test_rls_${Date.now()}`,
       amount_cents: 5000,
+      capture_method: 'automatic',
     })
 
     expect(error).not.toBeNull()
@@ -277,6 +325,7 @@ describe('createPendingBooking', () => {
       slot_id: slot.id,
       stripe_payment_intent_id: `pi_test_dup_${ts}_1`,
       amount_cents: 5000,
+      capture_method: 'automatic',
     })
 
     expect(firstErr).toBeNull()
@@ -288,6 +337,7 @@ describe('createPendingBooking', () => {
       slot_id: slot.id,
       stripe_payment_intent_id: `pi_test_dup_${ts}_2`,
       amount_cents: 5000,
+      capture_method: 'automatic',
     })
 
     expect(secondErr).not.toBeNull()

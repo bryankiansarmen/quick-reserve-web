@@ -8,6 +8,7 @@ export interface VerifiedSlot {
   listing_title: string
   seller_id: string
   start_time: string
+  booking_mode: 'instant' | 'request'
 }
 
 export async function verifySlotAvailability(
@@ -25,7 +26,8 @@ export async function verifySlotAvailability(
         title,
         price_cents,
         seller_id,
-        status
+        status,
+        booking_mode
       )
     `)
     .eq('id', slotId)
@@ -47,6 +49,7 @@ export async function verifySlotAvailability(
     listing_title: listing.title,
     seller_id: listing.seller_id,
     start_time: data.start_time,
+    booking_mode: listing.booking_mode,
   }
 }
 
@@ -58,6 +61,7 @@ export async function createPendingBooking(
     slot_id: string
     stripe_payment_intent_id: string
     amount_cents: number
+    capture_method: 'automatic' | 'manual'
   }
 ): Promise<{ data: Booking | null; error: PostgrestError | null }> {
   const { data, error } = await supabase
@@ -69,6 +73,7 @@ export async function createPendingBooking(
       status: 'pending',
       stripe_payment_intent_id: booking.stripe_payment_intent_id,
       amount_cents: booking.amount_cents,
+      capture_method: booking.capture_method,
     })
     .select()
     .single()

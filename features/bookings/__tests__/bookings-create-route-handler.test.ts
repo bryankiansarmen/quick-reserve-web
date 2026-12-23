@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
   m.mockCancelPaymentIntent.mockReset().mockResolvedValue({})
+  m.mockCreatePending.mockReset()
   m.mockCreatePaymentIntent
     .mockReset()
     .mockResolvedValue({ id: 'pi_new', client_secret: 'secret' })
@@ -49,6 +50,7 @@ beforeEach(() => {
     paymentIntents: { create: m.mockCreatePaymentIntent, cancel: m.mockCancelPaymentIntent },
   })
   m.mockVerifySlot.mockResolvedValue({
+    booking_mode: 'instant',
     listing_price_cents: 5000,
     seller_id: 'seller-1',
     listing_title: 'Court',
@@ -70,6 +72,51 @@ describe('POST /api/bookings — Payment Intent', () => {
     const params = m.mockCreatePaymentIntent.mock.calls[0][0]
     expect(params.payment_method_types).toEqual(['card'])
     expect(params).not.toHaveProperty('automatic_payment_methods')
+  })
+})
+
+describe('POST /api/bookings — capture method', () => {
+  it.each([
+    ['request', 'manual'],
+    ['instant', 'automatic'],
+  ])('a %s listing uses %s capture for the intent and the insert', async (mode, capture) => {
+    m.mockVerifySlot.mockResolvedValue({
+      booking_mode: mode,
+      listing_price_cents: 5000,
+      seller_id: 'seller-1',
+      listing_title: 'Court',
+      start_time: '2099-01-01T10:00:00Z',
+    })
+    m.mockCreatePending.mockResolvedValue({ data: { id: 'booking-1' }, error: null })
+
+    const response = await callPOST()
+
+    expect(response.status).toBe(201)
+    const params = m.mockCreatePaymentIntent.mock.calls[0][0]
+    expect(params.capture_method).toBe(capture)
+    expect(params.payment_method_types).toEqual(['card'])
+    expect(m.mockCreatePending.mock.calls[0][1].capture_method).toBe(capture)
+  })
+
+  it('returns 409 and cancels the intent when the mode changed since lookup', async () => {
+    m.mockVerifySlot.mockResolvedValue({
+      booking_mode: 'instant',
+      listing_price_cents: 5000,
+      seller_id: 'seller-1',
+      listing_title: 'Court',
+      start_time: '2099-01-01T10:00:00Z',
+    })
+    m.mockCreatePending.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'new row violates row-level security policy' },
+    })
+
+    const response = await callPOST()
+    const body = await response.json()
+
+    expect(response.status).toBe(409)
+    expect(body.error.code).toBe('SLOT_UNAVAILABLE')
+    expect(m.mockCancelPaymentIntent).toHaveBeenCalledWith('pi_new')
   })
 })
 
