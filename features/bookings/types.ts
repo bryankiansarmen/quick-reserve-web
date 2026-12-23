@@ -22,18 +22,6 @@ export interface CreateBookingResponse {
   client_secret: string
 }
 
-export type BookingErrorCode =
-  | 'UNAUTHENTICATED'
-  | 'FORBIDDEN'
-  | 'VALIDATION_ERROR'
-  | 'SLOT_UNAVAILABLE'
-  | 'INTERNAL_ERROR'
-
-export interface BookingErrorResponse {
-  code: BookingErrorCode
-  message: string
-}
-
 export interface CheckoutBooking {
   booking: {
     id: string

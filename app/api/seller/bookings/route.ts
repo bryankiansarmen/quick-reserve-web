@@ -1,17 +1,8 @@
 import { NextResponse } from 'next/server'
+import { apiError, logApiError } from '@/lib/api/responses'
 import { createClient } from '@/lib/supabase/server'
 import { getSellerBookings } from '@/features/bookings/queries'
 import type { SellerBookingsList } from '@/features/bookings/types'
-
-export type SellerBookingsErrorCode =
-  | 'UNAUTHENTICATED'
-  | 'FORBIDDEN'
-  | 'INTERNAL_ERROR'
-
-interface SellerBookingsErrorResponse {
-  code: SellerBookingsErrorCode
-  message: string
-}
 
 /**
  * GET /api/seller/bookings
@@ -33,15 +24,7 @@ export async function GET() {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'UNAUTHENTICATED',
-            message: 'You must be signed in to view seller bookings.',
-          } satisfies SellerBookingsErrorResponse,
-        },
-        { status: 401 },
-      )
+      return apiError('UNAUTHENTICATED', 'You must be signed in to view seller bookings.', 401)
     }
 
     const { data: profile } = await supabase
@@ -51,34 +34,17 @@ export async function GET() {
       .single()
 
     if (!profile?.roles?.includes('seller')) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'FORBIDDEN',
-            message: 'Your account is not a seller.',
-          } satisfies SellerBookingsErrorResponse,
-        },
-        { status: 403 },
-      )
+      return apiError('FORBIDDEN', 'Your account is not a seller.', 403)
     }
 
     const bookings: SellerBookingsList = await getSellerBookings(supabase, user.id)
 
     return NextResponse.json({ data: bookings }, { status: 200 })
   } catch (error) {
-    console.error('[GET /api/seller/bookings] Unexpected error:', {
+    logApiError('seller_bookings_unexpected', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      timestamp: new Date().toISOString(),
     })
 
-    return NextResponse.json(
-      {
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'An error occurred while fetching seller bookings.',
-        } satisfies SellerBookingsErrorResponse,
-      },
-      { status: 500 },
-    )
+    return apiError('INTERNAL_ERROR', 'An error occurred while fetching seller bookings.', 500)
   }
 }
