@@ -133,9 +133,11 @@ describe('getCheckoutBooking', () => {
     expect(result!.booking.id).toBe(booking.id)
     expect(result!.booking.status).toBe('pending')
     expect(result!.booking.amount_cents).toBe(7500)
+    expect(result!.booking.confirmed_at).toBeNull()
     expect(result!.booking.stripe_payment_intent_id).toMatch(/^pi_test_co_/)
     expect(result!.listing.id).toBe(listing.id)
     expect(result!.listing.title).toBe(listing.title)
+    expect(result!.listing.booking_mode).toBe('instant')
     // First image from the array is selected for the summary
     expect(result!.listing.image).toBe('https://example.com/photo-1.jpg')
     expect(result!.slot.id).toBe(slot.id)
@@ -202,12 +204,14 @@ describe('getCheckoutBooking', () => {
       buyer_id: buyer.id,
       slot_id: slot.id,
       status: 'confirmed',
+      confirmed_at: new Date().toISOString(),
     })
 
     const result = await getCheckoutBooking(buyerClient, booking.id, buyer.id)
 
     expect(result).not.toBeNull()
     expect(result!.booking.status).toBe('confirmed')
+    expect(result!.booking.confirmed_at).toEqual(expect.any(String))
   })
 
   it('uses the first image only when multiple images exist', async () => {

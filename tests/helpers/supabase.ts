@@ -97,6 +97,7 @@ export async function seedBooking(fields: {
   amount_cents?: number
   stripe_payment_intent_id?: string
   created_at?: string
+  confirmed_at?: string
 }): Promise<{ id: string }> {
   const { data, error } = await adminClient()
     .from('bookings')

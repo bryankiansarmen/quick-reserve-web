@@ -3,6 +3,7 @@ import { redirect, notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getStripe } from '@/lib/stripe/server'
 import { getCheckoutBooking } from '@/features/bookings/queries'
+import { cancelledBookingMessage } from '@/features/bookings/cancelled-booking-message'
 import { CheckoutPageClient } from '@/features/bookings/components/CheckoutPageClient'
 import { OrderSummary } from '@/features/bookings/components/OrderSummary'
 import { BackButton } from '@/components/ui/BackButton'
@@ -59,7 +60,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   }
 
   if (booking.status === 'cancelled') {
-    return <UnavailableState />
+    return <UnavailableState message={cancelledBookingMessage(booking.confirmed_at)} />
   }
 
   if (!booking.stripe_payment_intent_id) {
@@ -98,11 +99,17 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
           confirmMessage="Are you sure you want to leave checkout? Your booking will not be completed."
           confirmTitle="Leave checkout?"
         />
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 mb-8 mt-6">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 mt-6">
           Complete your booking
         </h1>
+        {/* Only pending bookings get this far. */}
+        {listing.booking_mode === 'instant' && (
+          <p className="mt-2 text-slate-600 dark:text-slate-400">
+            We hold this slot for 30 minutes. Complete your payment before then to keep it.
+          </p>
+        )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Payment form (2 cols on lg) */}
           <div className="lg:col-span-2">
             <CheckoutPageClient

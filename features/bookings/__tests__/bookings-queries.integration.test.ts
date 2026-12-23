@@ -186,6 +186,19 @@ describe('verifySlotAvailability', () => {
     expect(result).toBeNull()
   })
 
+  it('returns null for a slot that has already started', async () => {
+    const { client: sellerClient, user: seller } = await signUpSeller('q-started')
+    createdUserIds.push(seller.id)
+
+    const listing = await createListing(sellerClient, seller.id)
+    const slot = await createSlot(sellerClient, listing.id, -10)
+
+    const buyerClient = createBuyerScopedClient(seller.id)
+    const result = await verifySlotAvailability(buyerClient, listing.id, slot.id)
+
+    expect(result).toBeNull()
+  })
+
   it('returns null when slot does not belong to the given listing', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('q-wrong-listing')
     createdUserIds.push(seller.id)

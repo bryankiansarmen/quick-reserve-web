@@ -60,6 +60,19 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('POST /api/bookings — Payment Intent', () => {
+  it('accepts cards only, so a payment settles within the 30-minute hold', async () => {
+    m.mockCreatePending.mockResolvedValue({ data: { id: 'booking-1' }, error: null })
+
+    const response = await callPOST()
+
+    expect(response.status).toBe(201)
+    const params = m.mockCreatePaymentIntent.mock.calls[0][0]
+    expect(params.payment_method_types).toEqual(['card'])
+    expect(params).not.toHaveProperty('automatic_payment_methods')
+  })
+})
+
 describe('POST /api/bookings — insert failures', () => {
   it.each(['23505', '42501'])(
     'maps insert error %s to 409 SLOT_UNAVAILABLE and cancels the Payment Intent',
@@ -71,6 +84,9 @@ describe('POST /api/bookings — insert failures', () => {
 
       expect(response.status).toBe(409)
       expect(body.error.code).toBe('SLOT_UNAVAILABLE')
+      expect(body.error.message).toBe(
+        'This slot is no longer available. If you already started booking it, finish paying from My Bookings.',
+      )
       expect(m.mockCancelPaymentIntent).toHaveBeenCalledWith('pi_new')
     },
   )

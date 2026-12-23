@@ -31,6 +31,7 @@ export async function verifySlotAvailability(
     .eq('id', slotId)
     .eq('listing_id', listingId)
     .eq('is_booked', false)
+    .gt('start_time', new Date().toISOString())
     .single()
 
   if (error || !data) return null
@@ -100,6 +101,7 @@ export async function getCheckoutBooking(
       stripe_payment_intent_id,
       amount_cents,
       created_at,
+      confirmed_at,
       slot:availability_slots(
         id,
         start_time,
@@ -109,6 +111,7 @@ export async function getCheckoutBooking(
         id,
         title,
         images,
+        booking_mode,
         seller:profiles(
           full_name
         )
@@ -134,6 +137,7 @@ export async function getCheckoutBooking(
       stripe_payment_intent_id: data.stripe_payment_intent_id,
       amount_cents: data.amount_cents,
       created_at: data.created_at,
+      confirmed_at: data.confirmed_at,
     },
     listing: {
       id: listing.id,
@@ -141,6 +145,7 @@ export async function getCheckoutBooking(
       image: Array.isArray(listing.images) && listing.images.length > 0
         ? listing.images[0]
         : null,
+      booking_mode: listing.booking_mode,
     },
     slot: {
       id: slot.id,
