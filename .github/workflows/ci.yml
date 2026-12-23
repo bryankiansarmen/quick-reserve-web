@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Placeholders: the build inlines these but never connects to anything.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.8.0 # Keep in step with the CLI used locally
+
+      # On success the CLI prints the local keys, so its output is shown only on
+      # failure, with anything shaped like a key redacted.
+      - name: Start Supabase
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/supabase-start.log"
+          if ! supabase start > "$log" 2>&1; then
+            sed -E 's/(eyJ|sb_)[A-Za-z0-9._-]+/***/g' "$log"
+            exit 1
+          fi
+
+      # The tests fall back to built-in defaults when a variable is missing, so
+      # a missing value has to fail here.
+      - name: Export Supabase URL and keys
+        shell: bash
+        run: |
+          status="$(supabase status -o env)"
+          read_status() {
+            local value
+            value="$(sed -nE "s/^$1=\"?([^\"]*)\"?\$/\1/p" <<< "$status")"
+            if [ -z "$value" ]; then
+              echo "::error::supabase status did not report $1" >&2
+              return 1
+            fi
+            printf '%s' "$value"
+          }
+          url="$(read_status API_URL)"
+          anon_key="$(read_status ANON_KEY)"
+          service_role_key="$(read_status SERVICE_ROLE_KEY)"
+          echo "::add-mask::$anon_key"
+          echo "::add-mask::$service_role_key"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$url"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon_key"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$service_role_key"
+          } >> "$GITHUB_ENV"
+
+      - name: Run integration tests
+        run: >-
+          npm run test:integration -- --environment node
+          --reporter=default --reporter=json
+          --outputFile.json="$RUNNER_TEMP/integration.json"
+
+      # Vitest exits 0 when tests are skipped, for example by a TEST_INTEGRATION gate.
+      - name: Fail if any test was skipped
+        run: >-
+          jq -e '.numTotalTests > 0 and .numPassedTests == .numTotalTests'
+          "$RUNNER_TEMP/integration.json"
