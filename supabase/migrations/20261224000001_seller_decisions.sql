@@ -217,10 +217,10 @@ begin
 end;
 $$;
 
-revoke execute on function public.lock_request_for_seller(uuid) from public, anon, authenticated;
-revoke execute on function public.accept_booking(uuid) from public, anon;
+revoke execute on function public.lock_request_for_seller(uuid) from public, anon, authenticated, service_role;
+revoke execute on function public.accept_booking(uuid) from public, anon, service_role;
 grant execute on function public.accept_booking(uuid) to authenticated;
-revoke execute on function public.decline_booking(uuid) from public, anon;
+revoke execute on function public.decline_booking(uuid) from public, anon, service_role;
 grant execute on function public.decline_booking(uuid) to authenticated;
-revoke execute on function public.cancel_booking(uuid, text) from public, anon;
+revoke execute on function public.cancel_booking(uuid, text) from public, anon, service_role;
 grant execute on function public.cancel_booking(uuid, text) to authenticated;
