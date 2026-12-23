@@ -92,7 +92,7 @@ jobs:
 
       - name: Run integration tests
         run: >-
-          npm run test:integration -- --environment node
+          npm run test:integration --
           --reporter=default --reporter=json
           --outputFile.json="$RUNNER_TEMP/integration.json"
 
