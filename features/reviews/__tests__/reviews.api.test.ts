@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
 /**
@@ -83,28 +84,6 @@ async function createSlot(
   return data
 }
 
-async function createBooking(
-  buyerClient: SupabaseClient,
-  listingId: string,
-  slotId: string,
-  buyerId: string,
-  status: 'pending' | 'confirmed' | 'completed' = 'completed',
-) {
-  const { data, error } = await buyerClient
-    .from('bookings')
-    .insert({
-      listing_id: listingId,
-      buyer_id: buyerId,
-      slot_id: slotId,
-      amount_cents: 5000,
-      status,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string }
-}
-
 const createdUserIds: string[] = []
 
 afterAll(async () => {
@@ -154,12 +133,17 @@ async function unauthenticatedRequest(body: Record<string, unknown>) {
 describe.skipIf(!isIntegrationTest)('POST /api/reviews - HTTP endpoint', () => {
   it('returns 201 for a completed booking owned by the buyer', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('seller-success')
-    const { client: buyerClient, user: buyer, session } = await signUpUser('buyer-success')
+    const { user: buyer, session } = await signUpUser('buyer-success')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, 60)
-    const booking = await createBooking(buyerClient, listing.id, slot.id, buyer.id, 'completed')
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'completed',
+    })
 
     const response = await makeRequest(session, {
       booking_id: booking.id,
@@ -202,13 +186,18 @@ describe.skipIf(!isIntegrationTest)('POST /api/reviews - HTTP endpoint', () => {
 
   it('returns 404 for a booking the buyer does not own', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('seller-404')
-    const { client: buyer1Client, user: buyer1 } = await signUpUser('buyer-404-1')
+    const { user: buyer1 } = await signUpUser('buyer-404-1')
     const { session: buyer2Session, user: buyer2 } = await signUpUser('buyer-404-2')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, 120)
-    const booking = await createBooking(buyer1Client, listing.id, slot.id, buyer1.id, 'completed')
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer1.id,
+      slot_id: slot.id,
+      status: 'completed',
+    })
     // A second buyer cannot see buyer1's booking (RLS) → 404, no leak.
 
     const response = await makeRequest(buyer2Session, {
@@ -223,12 +212,17 @@ describe.skipIf(!isIntegrationTest)('POST /api/reviews - HTTP endpoint', () => {
 
   it('returns 403 BOOKING_NOT_COMPLETED for a pending booking', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('seller-pending')
-    const { client: buyerClient, user: buyer, session } = await signUpUser('buyer-pending')
+    const { user: buyer, session } = await signUpUser('buyer-pending')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, 180)
-    const booking = await createBooking(buyerClient, listing.id, slot.id, buyer.id, 'pending')
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'pending',
+    })
 
     const response = await makeRequest(session, {
       booking_id: booking.id,
@@ -242,12 +236,17 @@ describe.skipIf(!isIntegrationTest)('POST /api/reviews - HTTP endpoint', () => {
 
   it('returns 409 REVIEW_ALREADY_EXISTS on a duplicate review', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('seller-dup')
-    const { client: buyerClient, user: buyer, session } = await signUpUser('buyer-dup')
+    const { user: buyer, session } = await signUpUser('buyer-dup')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, 240)
-    const booking = await createBooking(buyerClient, listing.id, slot.id, buyer.id, 'completed')
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'completed',
+    })
 
     const first = await makeRequest(session, { booking_id: booking.id, rating: 3 })
     expect(first.status).toBe(201)

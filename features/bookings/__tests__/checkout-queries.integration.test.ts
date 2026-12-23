@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { getCheckoutBooking } from '../queries'
 
@@ -89,29 +90,12 @@ async function createSlot(client: SupabaseClient, listingId: string) {
   return data as { id: string; start_time: string; end_time: string }
 }
 
-async function createBooking(
-  client: SupabaseClient,
-  booking: {
-    listing_id: string
-    buyer_id: string
-    slot_id: string
-    amount_cents?: number
-  },
-) {
-  const { data, error } = await client
-    .from('bookings')
-    .insert({
-      listing_id: booking.listing_id,
-      buyer_id: booking.buyer_id,
-      slot_id: booking.slot_id,
-      status: 'pending',
-      stripe_payment_intent_id: `pi_test_co_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      amount_cents: booking.amount_cents ?? 7500,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string }
+async function createBooking(booking: Parameters<typeof seedBooking>[0]) {
+  return seedBooking({
+    amount_cents: 7500,
+    stripe_payment_intent_id: `pi_test_co_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+    ...booking,
+  })
 }
 
 const createdUserIds: string[] = []
@@ -137,7 +121,7 @@ describe('getCheckoutBooking', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -171,13 +155,13 @@ describe('getCheckoutBooking', () => {
 
   it('returns null when a different buyer tries to access the booking (RLS)', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('rls-owner')
-    const { client: buyer1Client, user: buyer1 } = await signUpBuyer('rls-owner')
+    const { user: buyer1 } = await signUpBuyer('rls-owner')
     const { client: buyer2Client, user: buyer2 } = await signUpBuyer('rls-other')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyer1Client, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer1.id,
       slot_id: slot.id,
@@ -196,19 +180,12 @@ describe('getCheckoutBooking', () => {
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
 
-    const { data: booking, error } = await buyerClient
-      .from('bookings')
-      .insert({
-        listing_id: listing.id,
-        buyer_id: buyer.id,
-        slot_id: slot.id,
-        status: 'confirmed',
-        stripe_payment_intent_id: `pi_test_co_conf_${Date.now()}`,
-        amount_cents: 7500,
-      })
-      .select('id')
-      .single()
-    if (error) throw new Error(`create confirmed booking failed: ${error.message}`)
+    const booking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'confirmed',
+    })
 
     const result = await getCheckoutBooking(buyerClient, booking.id)
 
@@ -225,7 +202,7 @@ describe('getCheckoutBooking', () => {
       images: ['https://example.com/first.jpg', 'https://example.com/second.jpg'],
     })
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,

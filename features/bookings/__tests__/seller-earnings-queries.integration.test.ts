@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { getSellerEarnings } from '../queries'
 
@@ -70,30 +71,8 @@ async function createSlot(client: SupabaseClient, listingId: string, startTime?:
   return data as { id: string; start_time: string; end_time: string }
 }
 
-async function createBooking(
-  client: SupabaseClient,
-  booking: {
-    listing_id: string
-    buyer_id: string
-    slot_id: string
-    amount_cents?: number
-    status?: 'pending' | 'confirmed' | 'cancelled' | 'completed'
-  },
-) {
-  const { data, error } = await client
-    .from('bookings')
-    .insert({
-      listing_id: booking.listing_id,
-      buyer_id: booking.buyer_id,
-      slot_id: booking.slot_id,
-      status: booking.status ?? 'confirmed',
-      stripe_payment_intent_id: `pi_test_sb_earn_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      amount_cents: booking.amount_cents ?? 7500,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string }
+async function createBooking(booking: Parameters<typeof seedBooking>[0]) {
+  return seedBooking({ status: 'confirmed', amount_cents: 7500, ...booking })
 }
 
 function futureTime(days: number, hours = 0): string {
@@ -120,7 +99,7 @@ afterAll(async () => {
 describe('getSellerEarnings', () => {
   it('returns only earnings from the authenticated seller\'s own listings (RLS scoping)', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('earn-scoping-seller')
-    const { client: buyerClient, user: buyer } = await signUpUser('earn-scoping-buyer')
+    const { user: buyer } = await signUpUser('earn-scoping-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing1 = await createListing(sellerClient, seller.id)
@@ -128,13 +107,13 @@ describe('getSellerEarnings', () => {
     const slot1 = await createSlot(sellerClient, listing1.id, futureTime(1, 0))
     const slot2 = await createSlot(sellerClient, listing2.id, futureTime(1, 0))
 
-    const ownBooking1 = await createBooking(buyerClient, {
+    const ownBooking1 = await createBooking({
       listing_id: listing1.id,
       buyer_id: buyer.id,
       slot_id: slot1.id,
       amount_cents: 5000,
     })
-    const ownBooking2 = await createBooking(buyerClient, {
+    const ownBooking2 = await createBooking({
       listing_id: listing2.id,
       buyer_id: buyer.id,
       slot_id: slot2.id,
@@ -152,7 +131,7 @@ describe('getSellerEarnings', () => {
   it('excludes earnings from another seller\'s listings (negative RLS)', async () => {
     const { client: seller1Client, user: seller1 } = await signUpUser('earn-neg-seller1')
     const { client: seller2Client, user: seller2 } = await signUpUser('earn-neg-seller2')
-    const { client: buyerClient, user: buyer } = await signUpUser('earn-neg-buyer')
+    const { user: buyer } = await signUpUser('earn-neg-buyer')
     createdUserIds.push(seller1.id, seller2.id, buyer.id)
 
     const listing1 = await createListing(seller1Client, seller1.id)
@@ -161,13 +140,13 @@ describe('getSellerEarnings', () => {
     const slot1 = await createSlot(seller1Client, listing1.id, futureTime(1, 0))
     const slot2 = await createSlot(seller2Client, listing2.id, futureTime(1, 0))
 
-    const ownBooking = await createBooking(buyerClient, {
+    const ownBooking = await createBooking({
       listing_id: listing1.id,
       buyer_id: buyer.id,
       slot_id: slot1.id,
       amount_cents: 7000,
     })
-    const otherBooking = await createBooking(buyerClient, {
+    const otherBooking = await createBooking({
       listing_id: listing2.id,
       buyer_id: buyer.id,
       slot_id: slot2.id,
@@ -183,7 +162,7 @@ describe('getSellerEarnings', () => {
 
   it('counts only confirmed and completed bookings toward earnings', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('earn-status-seller')
-    const { client: buyerClient, user: buyer } = await signUpUser('earn-status-buyer')
+    const { user: buyer } = await signUpUser('earn-status-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
@@ -193,28 +172,28 @@ describe('getSellerEarnings', () => {
     const pendingSlot = await createSlot(sellerClient, listing.id, futureTime(1, 6))
     const cancelledSlot = await createSlot(sellerClient, listing.id, futureTime(1, 9))
 
-    const confirmedBooking = await createBooking(buyerClient, {
+    const confirmedBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: confirmedSlot.id,
       status: 'confirmed',
       amount_cents: 1000,
     })
-    const completedBooking = await createBooking(buyerClient, {
+    const completedBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: completedSlot.id,
       status: 'completed',
       amount_cents: 2000,
     })
-    const pendingBooking = await createBooking(buyerClient, {
+    const pendingBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: pendingSlot.id,
       status: 'pending',
       amount_cents: 4000,
     })
-    const cancelledBooking = await createBooking(buyerClient, {
+    const cancelledBooking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: cancelledSlot.id,
@@ -252,7 +231,7 @@ describe('getSellerEarnings', () => {
       location: 'Downtown',
     })
     const slot = await createSlot(sellerClient, listing.id, futureTime(1))
-    const booking = await createBooking(buyerClient, {
+    const booking = await createBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,

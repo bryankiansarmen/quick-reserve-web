@@ -155,8 +155,10 @@ export async function PATCH(
 
       // RLS "sellers update booking status on own listings" denies the write
       // for a caller who is not the listing's seller (e.g. the booking's own
-      // buyer). Surface that as 403 rather than a misleading 500.
-      if (updateError?.code === '42501') {
+      // buyer). A row the policy hides comes back as zero rows (PGRST116), a
+      // disallowed new status as 42501. Surface both as 403 rather than a
+      // misleading 500.
+      if (updateError?.code === '42501' || updateError?.code === 'PGRST116') {
         return NextResponse.json(
           {
             error: {

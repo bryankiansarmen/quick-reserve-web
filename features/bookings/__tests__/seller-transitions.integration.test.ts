@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
 /**
@@ -79,31 +80,6 @@ async function createSlot(client: SupabaseClient, listingId: string) {
   return data as { id: string }
 }
 
-async function createBooking(
-  client: SupabaseClient,
-  booking: {
-    listing_id: string
-    buyer_id: string
-    slot_id: string
-    status?: 'pending' | 'confirmed' | 'cancelled' | 'completed'
-  },
-) {
-  const { data, error } = await client
-    .from('bookings')
-    .insert({
-      listing_id: booking.listing_id,
-      buyer_id: booking.buyer_id,
-      slot_id: booking.slot_id,
-      status: booking.status ?? 'pending',
-      stripe_payment_intent_id: `pi_test_st_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      amount_cents: 5000,
-    })
-    .select('id, status')
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data as { id: string; status: string }
-}
-
 // Mirrors the handler's preconditions: only `request` mode + `pending` status
 // may be accepted or declined.
 async function fetchAcceptableBooking(client: SupabaseClient, bookingId: string) {
@@ -147,12 +123,12 @@ afterAll(async () => {
 describe('Seller accept/decline state transitions', () => {
   it('accept moves a pending request-mode booking to confirmed', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('accept-seller')
-    const { client: buyerClient, user: buyer } = await signUpUser('accept-buyer')
+    const { user: buyer } = await signUpUser('accept-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -174,12 +150,12 @@ describe('Seller accept/decline state transitions', () => {
 
   it('decline moves a pending request-mode booking to cancelled', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('decline-seller')
-    const { client: buyerClient, user: buyer } = await signUpUser('decline-buyer')
+    const { user: buyer } = await signUpUser('decline-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -201,12 +177,12 @@ describe('Seller accept/decline state transitions', () => {
 
   it('a pending booking on an instant-mode listing is not acceptable', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('instant-seller')
-    const { client: buyerClient, user: buyer } = await signUpUser('instant-buyer')
+    const { user: buyer } = await signUpUser('instant-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id, { booking_mode: 'instant' })
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -218,12 +194,12 @@ describe('Seller accept/decline state transitions', () => {
 
   it('a non-pending booking on a request-mode listing is not acceptable', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('confirmed-seller')
-    const { client: buyerClient, user: buyer } = await signUpUser('confirmed-buyer')
+    const { user: buyer } = await signUpUser('confirmed-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -237,12 +213,12 @@ describe('Seller accept/decline state transitions', () => {
   it('another seller cannot update a booking on a listing they do not own (RLS)', async () => {
     const { client: seller1Client, user: seller1 } = await signUpUser('upd-seller1')
     const { client: seller2Client, user: seller2 } = await signUpUser('upd-seller2')
-    const { client: buyerClient, user: buyer } = await signUpUser('upd-buyer')
+    const { user: buyer } = await signUpUser('upd-buyer')
     createdUserIds.push(seller1.id, seller2.id, buyer.id)
 
     const listing = await createListing(seller1Client, seller1.id, { booking_mode: 'request' })
     const slot = await createSlot(seller1Client, listing.id)
-    const booking = await createBooking(buyerClient, {
+    const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,

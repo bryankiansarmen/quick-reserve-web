@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
 const SUPABASE_URL =
@@ -79,38 +80,6 @@ async function createSlot(
   return data
 }
 
-async function createBooking(
-  buyerClient: SupabaseClient,
-  listingId: string,
-  slotId: string,
-  buyerId: string,
-) {
-  const { data, error } = await buyerClient
-    .from('bookings')
-    .insert({
-      listing_id: listingId,
-      buyer_id: buyerId,
-      slot_id: slotId,
-      amount_cents: 5000,
-    })
-    .select()
-    .single()
-  if (error) throw new Error(`createBooking failed: ${error.message}`)
-  return data
-}
-
-async function setBookingStatus(
-  sellerClient: SupabaseClient,
-  bookingId: string,
-  status: string,
-) {
-  const { error } = await sellerClient
-    .from('bookings')
-    .update({ status })
-    .eq('id', bookingId)
-  if (error) throw new Error(`setBookingStatus failed: ${error.message}`)
-}
-
 interface ReviewFixture {
   sellerClient: SupabaseClient
   buyerClient: SupabaseClient
@@ -126,8 +95,12 @@ async function completedBookingFixture(tag: string): Promise<ReviewFixture> {
 
   const listing = await createListing(sellerClient, seller.id)
   const slot = await createSlot(sellerClient, listing.id)
-  const booking = await createBooking(buyerClient, listing.id, slot.id, buyer.id)
-  await setBookingStatus(sellerClient, booking.id, 'completed')
+  const booking = await seedBooking({
+    listing_id: listing.id,
+    buyer_id: buyer.id,
+    slot_id: slot.id,
+    status: 'completed',
+  })
 
   return { sellerClient, buyerClient, listingId: listing.id, bookingId: booking.id }
 }
@@ -219,7 +192,11 @@ describe('reviews table — RLS policies for INSERT', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, listing.id, slot.id, buyer.id)
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+    })
 
     const { error } = await buyerClient
       .from('reviews')
@@ -237,8 +214,12 @@ describe('reviews table — RLS policies for INSERT', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
-    const booking = await createBooking(buyerClient, listing.id, slot.id, buyer.id)
-    await setBookingStatus(sellerClient, booking.id, 'confirmed')
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      status: 'confirmed',
+    })
 
     const { error } = await buyerClient
       .from('reviews')
@@ -326,10 +307,18 @@ describe('published_listings_with_rating view', () => {
     const listing = await createListing(sellerClient, seller.id)
     const slot1 = await createSlot(sellerClient, listing.id, 120, 60)
     const slot2 = await createSlot(sellerClient, listing.id, 240, 60)
-    const booking1 = await createBooking(buyerClient, listing.id, slot1.id, buyer.id)
-    const booking2 = await createBooking(buyerClient, listing.id, slot2.id, buyer.id)
-    await setBookingStatus(sellerClient, booking1.id, 'completed')
-    await setBookingStatus(sellerClient, booking2.id, 'completed')
+    const booking1 = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot1.id,
+      status: 'completed',
+    })
+    const booking2 = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot2.id,
+      status: 'completed',
+    })
 
     await buyerClient.from('reviews').insert(reviewPayload(booking1.id, buyer.id, { rating: 4 }))
     await buyerClient.from('reviews').insert(reviewPayload(booking2.id, buyer.id, { rating: 5 }))

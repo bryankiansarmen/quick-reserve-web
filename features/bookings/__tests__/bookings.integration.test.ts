@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import { seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
 const SUPABASE_URL =
@@ -153,7 +154,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('cancel-then-book')
     createdUserIds.push(seller.id, buyer.id)
 
-    const listing = await createListing(sellerClient, seller.id)
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
 
     const { data: booking } = await buyerClient
@@ -238,7 +239,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('multi-cancel')
     createdUserIds.push(seller.id, buyer.id)
 
-    const listing = await createListing(sellerClient, seller.id)
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
 
     const bookingPayload = {
@@ -284,7 +285,7 @@ describe('bookings table — RLS policies for SELECT', () => {
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
 
-    await buyerClient.from('bookings').insert({
+    await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -303,14 +304,14 @@ describe('bookings table — RLS policies for SELECT', () => {
 
   it('buyer cannot read another buyer\'s bookings', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('rlx-sel-cross')
-    const { client: buyer1Client, user: buyer1 } = await signUpBuyer('rlx-sel-cross-1')
+    const { user: buyer1 } = await signUpBuyer('rlx-sel-cross-1')
     const { client: buyer2Client, user: buyer2 } = await signUpBuyer('rlx-sel-cross-2')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
 
-    await buyer1Client.from('bookings').insert({
+    await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer1.id,
       slot_id: slot.id,
@@ -328,13 +329,13 @@ describe('bookings table — RLS policies for SELECT', () => {
 
   it('seller can read bookings on their own listings', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('rlx-sel-seller')
-    const { client: buyerClient, user: buyer } = await signUpBuyer('rlx-sel-seller')
+    const { user: buyer } = await signUpBuyer('rlx-sel-seller')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
 
-    await buyerClient.from('bookings').insert({
+    await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
@@ -353,14 +354,14 @@ describe('bookings table — RLS policies for SELECT', () => {
   it('seller cannot read bookings on another seller\'s listing', async () => {
     const { client: seller1Client, user: seller1 } = await signUpSeller('rlx-sel-cross-a')
     const { client: seller2Client, user: seller2 } = await signUpSeller('rlx-sel-cross-b')
-    const { client: buyerClient, user: buyer } = await signUpBuyer('rlx-sel-cross-buy')
+    const { user: buyer } = await signUpBuyer('rlx-sel-cross-buy')
     createdUserIds.push(seller1.id, seller2.id, buyer.id)
 
     // listing1 intentionally omitted — only seller2's listing is used for the booking
     const listing2 = await createListing(seller2Client, seller2.id)
     const slot2 = await createSlot(seller2Client, listing2.id)
 
-    await buyerClient.from('bookings').insert({
+    await seedBooking({
       listing_id: listing2.id,
       buyer_id: buyer.id,
       slot_id: slot2.id,
@@ -429,27 +430,23 @@ describe('bookings table — RLS policies for INSERT', () => {
 describe('bookings table — RLS policies for UPDATE', () => {
   it('seller can update booking status on their listing\'s booking', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('rlx-upd-own')
-    const { client: buyerClient, user: buyer } = await signUpBuyer('rlx-upd-own')
+    const { user: buyer } = await signUpBuyer('rlx-upd-own')
     createdUserIds.push(seller.id, buyer.id)
 
-    const listing = await createListing(sellerClient, seller.id)
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
 
-    const { data: booking } = await buyerClient
-      .from('bookings')
-      .insert({
-        listing_id: listing.id,
-        buyer_id: buyer.id,
-        slot_id: slot.id,
-        amount_cents: 5000,
-      })
-      .select()
-      .single()
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      amount_cents: 5000,
+    })
 
     const { data: updated, error } = await sellerClient
       .from('bookings')
       .update({ status: 'confirmed' })
-      .eq('id', booking!.id)
+      .eq('id', booking.id)
       .select()
       .single()
 
@@ -462,24 +459,20 @@ describe('bookings table — RLS policies for UPDATE', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('rlx-upd-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
-    const listing = await createListing(sellerClient, seller.id)
+    const listing = await createListing(sellerClient, seller.id, { booking_mode: 'request' })
     const slot = await createSlot(sellerClient, listing.id)
 
-    const { data: booking } = await buyerClient
-      .from('bookings')
-      .insert({
-        listing_id: listing.id,
-        buyer_id: buyer.id,
-        slot_id: slot.id,
-        amount_cents: 5000,
-      })
-      .select()
-      .single()
+    const booking = await seedBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      amount_cents: 5000,
+    })
 
     const { data: result, error } = await buyerClient
       .from('bookings')
       .update({ status: 'confirmed' })
-      .eq('id', booking!.id)
+      .eq('id', booking.id)
       .select()
 
     expect(error).toBeNull()
@@ -490,13 +483,13 @@ describe('bookings table — RLS policies for UPDATE', () => {
 describe('bookings table — anonymous access', () => {
   it('anonymous cannot read bookings', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('anon-sel')
-    const { client: buyerClient, user: buyer } = await signUpBuyer('anon-sel')
+    const { user: buyer } = await signUpBuyer('anon-sel')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id)
 
-    await buyerClient.from('bookings').insert({
+    await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
