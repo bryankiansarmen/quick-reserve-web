@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '@/components/ui/Toast'
 import { SellerBookingCard } from '../components/SellerBookingCard'
 import type { SellerBookingListItem } from '../types'
@@ -130,5 +131,35 @@ describe('SellerBookingCard Component', () => {
     render(<SellerBookingCard booking={makeBooking({ status: 'cancelled' })} />, { wrapper: ToastProvider })
 
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the inline error when a failed accept moves the booking to confirming', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: vi.fn().mockResolvedValue({
+          error: { code: 'PAYMENT_FAILED', message: 'The payment could not be completed.' },
+        }),
+      }),
+    )
+
+    const { rerender } = render(
+      <SellerBookingCard booking={makeBooking({ request_state: 'awaiting_host' })} />,
+      { wrapper: ToastProvider },
+    )
+    await user.click(screen.getByRole('button', { name: 'Accept' }))
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('The payment could not be completed.')
+    })
+
+    // The refreshed route now reports the booking as confirming.
+    rerender(<SellerBookingCard booking={makeBooking({ request_state: 'confirming' })} />)
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('The payment could not be completed.')
+
+    vi.unstubAllGlobals()
   })
 })

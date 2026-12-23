@@ -96,20 +96,23 @@ export function SellerBookingCard({ booking }: SellerBookingCardProps) {
             {requestState === 'awaiting_payment' && (
               <p className="text-sm text-fg-muted">Waiting for the buyer&apos;s card</p>
             )}
-            {requestState === 'awaiting_host' && (
+            {/* One slot for both answerable states, so a failed accept that moves the
+                booking to confirming keeps the inline error. */}
+            {(requestState === 'awaiting_host' || requestState === 'confirming') && (
               <div className="flex flex-col items-end gap-1.5">
-                {booking.respond_by && (
-                  <p className="text-sm text-fg-muted">
-                    Answer by {formatDateTime(booking.respond_by)}
-                  </p>
+                {requestState === 'confirming' ? (
+                  <p role="status" className="text-sm text-fg-muted">Confirming payment</p>
+                ) : (
+                  booking.respond_by && (
+                    <p className="text-sm text-fg-muted">
+                      Answer by {formatDateTime(booking.respond_by)}
+                    </p>
+                  )
                 )}
-                <AcceptDeclineActions bookingId={booking.id} />
-              </div>
-            )}
-            {requestState === 'confirming' && (
-              <div className="flex flex-col items-end gap-1.5">
-                <p className="text-sm text-fg-muted">Confirming payment</p>
-                <AcceptDeclineActions bookingId={booking.id} confirming />
+                <AcceptDeclineActions
+                  bookingId={booking.id}
+                  confirming={requestState === 'confirming'}
+                />
               </div>
             )}
             {booking.can_cancel && <CancelBookingButton bookingId={booking.id} />}
