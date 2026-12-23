@@ -50,7 +50,7 @@ describe('dashboard empty states show a single primary action', () => {
     expect(screen.getAllByRole('link', { name: 'Manage listings' })).toHaveLength(1)
   })
 
-  it('seller bookings: History keeps its CTA when Pending has bookings', async () => {
+  it('seller bookings: Other bookings keeps its CTA when Requests has bookings', async () => {
     sellerBookings.mockResolvedValue({ pending: [{ id: 'b1' }], other: [] })
     render(await SellerBookingsPage())
     expect(screen.getAllByRole('link', { name: 'Manage listings' })).toHaveLength(1)

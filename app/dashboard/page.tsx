@@ -114,7 +114,7 @@ export default async function DashboardPage() {
                   href="/dashboard/seller-bookings"
                   className="text-sm font-medium text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-fg"
                 >
-                  Pending {pendingCount === 1 ? 'request' : 'requests'}
+                  Open {pendingCount === 1 ? 'request' : 'requests'}
                 </Link>
               </div>
             </div>

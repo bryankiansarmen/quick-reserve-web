@@ -1,5 +1,5 @@
 import { SupabaseClient, PostgrestError } from '@supabase/supabase-js'
-import { Booking, CheckoutBooking, BuyerBookingListItem, BuyerBookingsList, SellerBookingListItem, SellerBookingsList, SellerEarnings, SellerEarningsBooking } from './types'
+import { Booking, CheckoutBooking, BuyerBookingListItem, BuyerBookingsList, SellerBookingListItem, SellerBookingsList, SellerRequestState, SellerEarnings, SellerEarningsBooking } from './types'
 
 export interface VerifiedSlot {
   id: string
@@ -292,6 +292,22 @@ export async function getBuyerBookings(
 }
 
 /**
+ * The state of a request-to-book booking, read from the booking alone (never
+ * from the listing's current mode, which can change after booking).
+ */
+function sellerRequestState(row: {
+  status: string
+  capture_method: string
+  authorized_at: string | null
+  accepted_at: string | null
+}): SellerRequestState | null {
+  if (row.status !== 'pending' || row.capture_method !== 'manual') return null
+  if (row.accepted_at) return 'confirming'
+  if (row.authorized_at) return 'awaiting_host'
+  return 'awaiting_payment'
+}
+
+/**
  * Fetch every booking across the authenticated seller's listings.
  *
  * RLS also lets a buyer read their own bookings, so a user who is both
@@ -299,8 +315,9 @@ export async function getBuyerBookings(
  * the explicit `listing.seller_id` filter keep this to bookings on the
  * user's own listings.
  *
- * Items are split into `pending` (status `pending` — the accept/decline
- * queue) and `other` (every other status) after a single round-trip,
+ * Items are split into `pending` (requests awaiting the host's answer, or
+ * being charged after acceptance) and `other` (every other booking, including
+ * pending ones still waiting for the buyer's card) after a single round-trip,
  * mirroring the buyer list's single-query contract.
  *
  * A query failure resolves to empty lists (with a logged error) so the page
@@ -318,6 +335,10 @@ export async function getSellerBookings(
       status,
       amount_cents,
       created_at,
+      capture_method,
+      authorized_at,
+      respond_by,
+      accepted_at,
       slot:availability_slots(
         start_time,
         end_time
@@ -326,8 +347,7 @@ export async function getSellerBookings(
         id,
         title,
         location,
-        images,
-        booking_mode
+        images
       ),
       buyer:profiles(
         full_name
@@ -361,7 +381,8 @@ export async function getSellerBookings(
       status: row.status,
       amount_cents: row.amount_cents,
       created_at: row.created_at,
-      booking_mode: listing.booking_mode,
+      request_state: sellerRequestState(row),
+      respond_by: row.respond_by,
       can_cancel: new Date(slot.start_time) >= now && row.status !== 'cancelled' && row.status !== 'completed',
       listing: {
         id: listing.id,
@@ -381,7 +402,9 @@ export async function getSellerBookings(
       },
     }
 
-    if (row.status === 'pending') {
+    // Only requests that need, or have had, the host's answer are "pending" here;
+    // unpaid requests and unpaid instant bookings stay in `other`.
+    if (item.request_state === 'awaiting_host' || item.request_state === 'confirming') {
       pending.push(item)
     } else {
       other.push(item)

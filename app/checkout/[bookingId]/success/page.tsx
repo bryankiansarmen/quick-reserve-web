@@ -17,8 +17,8 @@ interface SuccessPageProps {
 }
 
 export const metadata: Metadata = {
-  title: 'Booking Confirmed | Quick Reserve',
-  description: 'Your booking was successful.',
+  title: 'Your Booking | Quick Reserve',
+  description: 'The status of your booking.',
   robots: { index: false, follow: false },
 }
 

@@ -86,7 +86,8 @@ describe('AcceptDeclineActions Component', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         'This booking can no longer be accepted.',
       )
-      expect(refreshMock).not.toHaveBeenCalled()
+      // The booking may have moved on, so the route refreshes after an error too.
+      expect(refreshMock).toHaveBeenCalledTimes(1)
     })
 
     vi.unstubAllGlobals()
@@ -107,7 +108,7 @@ describe('AcceptDeclineActions Component', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Something went wrong. Please try again.',
       )
-      expect(refreshMock).not.toHaveBeenCalled()
+      expect(refreshMock).toHaveBeenCalledTimes(1)
     })
 
     vi.unstubAllGlobals()
@@ -125,7 +126,7 @@ describe('AcceptDeclineActions Component', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Something went wrong. Please try again.',
       )
-      expect(refreshMock).not.toHaveBeenCalled()
+      expect(refreshMock).toHaveBeenCalledTimes(1)
     })
 
     vi.unstubAllGlobals()
@@ -143,7 +144,7 @@ describe('AcceptDeclineActions Component', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: vi.fn().mockResolvedValue({ data: { id: BOOKING_ID, status: 'confirmed' } }),
+        json: vi.fn().mockResolvedValue({ data: { id: BOOKING_ID, status: 'pending', payment: 'captured' } }),
       })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -157,8 +158,53 @@ describe('AcceptDeclineActions Component', () => {
 
     await user.click(acceptButton)
     await waitFor(() => {
-      expect(refreshMock).toHaveBeenCalledTimes(1)
+      expect(refreshMock).toHaveBeenCalledTimes(2)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    vi.unstubAllGlobals()
+  })
+
+  it('toasts "Accepted. Confirming payment…" after a successful accept', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ data: { id: BOOKING_ID, status: 'pending', payment: 'captured' } }),
+      }),
+    )
+
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} />, { wrapper: ToastProvider })
+    await user.click(screen.getByRole('button', { name: 'Accept' }))
+
+    expect(await screen.findByText('Accepted. Confirming payment…')).toBeInTheDocument()
+    expect(screen.queryByText('Booking confirmed')).not.toBeInTheDocument()
+
+    vi.unstubAllGlobals()
+  })
+
+  it('in confirming mode shows only Try again, which sends accept again', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ data: { id: BOOKING_ID, status: 'pending', payment: 'captured' } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<AcceptDeclineActions bookingId={BOOKING_ID} confirming />, { wrapper: ToastProvider })
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(`/api/bookings/${BOOKING_ID}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'accept' }),
+      })
+      expect(refreshMock).toHaveBeenCalledTimes(1)
     })
 
     vi.unstubAllGlobals()

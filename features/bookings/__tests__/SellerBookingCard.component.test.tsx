@@ -17,7 +17,8 @@ function makeBooking(
     status,
     amount_cents: 8500,
     created_at: '2026-07-20T12:00:00Z',
-    booking_mode: 'request',
+    request_state: status === 'pending' ? 'awaiting_host' : null,
+    respond_by: status === 'pending' ? '2026-08-10T07:00:00Z' : null,
     // Default mirrors the data layer: pending/confirmed bookings with a
     // future slot are cancellable. Tests override it to model started slots.
     can_cancel: status === 'pending' || status === 'confirmed',
@@ -58,7 +59,7 @@ describe('SellerBookingCard Component', () => {
     render(<SellerBookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
 
     // formatAvailabilityDate produces e.g. "Monday, August 10" (no year)
-    expect(screen.getByText(/\w+day, \w+ \d+/i)).toBeInTheDocument()
+    expect(screen.getByText(/^\w+day, \w+ \d+$/i)).toBeInTheDocument()
     // formatTimeRange produces e.g. "9:00 AM - 11:00 AM"
     expect(
       screen.getByText(/\d{1,2}:\d{2} (AM|PM) - \d{1,2}:\d{2} (AM|PM)/),
@@ -70,32 +71,47 @@ describe('SellerBookingCard Component', () => {
     expect(screen.getByText('S')).toBeInTheDocument()
   })
 
-  it('shows Accept and Decline buttons for a pending request-mode booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'pending', booking_mode: 'request' })} />, { wrapper: ToastProvider })
+  it('shows Accept, Decline and the deadline when the host can answer', () => {
+    render(<SellerBookingCard booking={makeBooking({ request_state: 'awaiting_host' })} />, { wrapper: ToastProvider })
 
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
+    expect(screen.getByText(/^Answer by /)).toBeInTheDocument()
   })
 
-  it('hides Accept/Decline for a pending booking on an instant-mode listing', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'pending', booking_mode: 'instant' })} />, { wrapper: ToastProvider })
+  it('shows the buyer-card wait and no Accept while awaiting payment', () => {
+    render(
+      <SellerBookingCard booking={makeBooking({ request_state: 'awaiting_payment', respond_by: null })} />,
+      { wrapper: ToastProvider },
+    )
 
+    expect(screen.getByText("Waiting for the buyer's card")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
   })
 
-  it('hides Accept/Decline for a confirmed request-mode booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'confirmed', booking_mode: 'request' })} />, { wrapper: ToastProvider })
+  it('shows "Confirming payment" with Try again and no Decline while confirming', () => {
+    render(<SellerBookingCard booking={makeBooking({ request_state: 'confirming' })} />, { wrapper: ToastProvider })
 
+    expect(screen.getByText('Confirming payment')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
+    // Cancel is unchanged
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
   })
 
-  it('hides Accept/Decline for a cancelled request-mode booking', () => {
-    render(<SellerBookingCard booking={makeBooking({ status: 'cancelled', booking_mode: 'request' })} />, { wrapper: ToastProvider })
-
-    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
+  it('hides Accept/Decline when the booking is not a pending request', () => {
+    for (const status of ['pending', 'confirmed', 'cancelled'] as const) {
+      const { unmount } = render(
+        <SellerBookingCard booking={makeBooking({ status, request_state: null })} />,
+        { wrapper: ToastProvider },
+      )
+      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+      unmount()
+    }
   })
 
   it('shows a "Cancel booking" button for a cancellable confirmed booking', () => {

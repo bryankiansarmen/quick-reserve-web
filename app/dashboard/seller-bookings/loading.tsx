@@ -7,7 +7,7 @@ export default function SellerBookingsLoading() {
         <div className="mt-2 h-4 w-40 bg-surface-muted rounded" />
       </header>
 
-      {/* Pending section skeleton */}
+      {/* Requests section skeleton */}
       <section>
         <div className="mb-4 h-6 w-24 bg-surface-muted rounded" />
         <div className="space-y-3">
@@ -33,7 +33,7 @@ export default function SellerBookingsLoading() {
         </div>
       </section>
 
-      {/* History section skeleton */}
+      {/* Other bookings section skeleton */}
       <section>
         <div className="mb-4 h-6 w-24 bg-surface-muted rounded" />
         <div className="space-y-3">

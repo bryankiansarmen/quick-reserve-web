@@ -92,12 +92,19 @@ export interface BuyerBookingsList {
   past: BuyerBookingListItem[]
 }
 
+/**
+ * Where a request-to-book booking stands. Null means the booking is not a
+ * pending request (instant booking, or already confirmed or cancelled).
+ */
+export type SellerRequestState = 'awaiting_payment' | 'awaiting_host' | 'confirming'
+
 export interface SellerBookingListItem {
   id: string
   status: BookingStatus
   amount_cents: number
   created_at: string
-  booking_mode: 'instant' | 'request'
+  request_state: SellerRequestState | null
+  respond_by: string | null
   can_cancel: boolean
   listing: {
     id: string

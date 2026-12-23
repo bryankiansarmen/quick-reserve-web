@@ -166,42 +166,52 @@ describe('getSellerBookings', () => {
     expect(result.other).toHaveLength(0)
   })
 
-  it('splits pending bookings from everything else', async () => {
+  it('lists only requests awaiting the host or confirming as pending; the rest go to other', async () => {
     const { client: sellerClient, user: seller } = await signUpUser('split-seller')
     const { user: buyer } = await signUpUser('split-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
     const listing = await createListing(sellerClient, seller.id)
+    const slots = []
+    for (let i = 0; i < 6; i++) slots.push(await createSlot(sellerClient, listing.id, futureTime(1, i * 3)))
 
-    const pendingSlot = await createSlot(sellerClient, listing.id, futureTime(1, 0))
-    const confirmedSlot = await createSlot(sellerClient, listing.id, futureTime(1, 3))
-    const cancelledSlot = await createSlot(sellerClient, listing.id, futureTime(1, 6))
-
-    const pendingBooking = await createBooking({
-      listing_id: listing.id,
-      buyer_id: buyer.id,
-      slot_id: pendingSlot.id,
-      status: 'pending',
+    const respondBy = futureTime(2)
+    const hold = { capture_method: 'manual' as const, authorized_at: new Date().toISOString(), respond_by: respondBy }
+    const awaitingHost = await createBooking({
+      listing_id: listing.id, buyer_id: buyer.id, slot_id: slots[0].id, ...hold,
     })
-    const confirmedBooking = await createBooking({
-      listing_id: listing.id,
-      buyer_id: buyer.id,
-      slot_id: confirmedSlot.id,
-      status: 'confirmed',
+    const confirming = await createBooking({
+      listing_id: listing.id, buyer_id: buyer.id, slot_id: slots[1].id, ...hold,
+      accepted_at: new Date().toISOString(),
     })
-    const cancelledBooking = await createBooking({
-      listing_id: listing.id,
-      buyer_id: buyer.id,
-      slot_id: cancelledSlot.id,
-      status: 'cancelled',
+    const awaitingPayment = await createBooking({
+      listing_id: listing.id, buyer_id: buyer.id, slot_id: slots[2].id, capture_method: 'manual',
+    })
+    const instantPending = await createBooking({
+      listing_id: listing.id, buyer_id: buyer.id, slot_id: slots[3].id,
+    })
+    const confirmed = await createBooking({
+      listing_id: listing.id, buyer_id: buyer.id, slot_id: slots[4].id, status: 'confirmed',
+    })
+    const cancelled = await createBooking({
+      listing_id: listing.id, buyer_id: buyer.id, slot_id: slots[5].id, status: 'cancelled',
     })
 
     const result = await getSellerBookings(sellerClient, seller.id)
 
-    expect(result.pending.map((b) => b.id)).toEqual([pendingBooking.id])
+    expect(result.pending.map((b) => b.id).sort()).toEqual([awaitingHost.id, confirming.id].sort())
     expect(result.other.map((b) => b.id).sort()).toEqual(
-      [confirmedBooking.id, cancelledBooking.id].sort(),
+      [awaitingPayment.id, instantPending.id, confirmed.id, cancelled.id].sort(),
     )
+
+    const byId = new Map([...result.pending, ...result.other].map((b) => [b.id, b]))
+    expect(byId.get(awaitingHost.id)!.request_state).toBe('awaiting_host')
+    expect(new Date(byId.get(awaitingHost.id)!.respond_by!).getTime()).toBe(new Date(respondBy).getTime())
+    expect(byId.get(confirming.id)!.request_state).toBe('confirming')
+    expect(byId.get(awaitingPayment.id)!.request_state).toBe('awaiting_payment')
+    expect(byId.get(instantPending.id)!.request_state).toBeNull()
+    expect(byId.get(confirmed.id)!.request_state).toBeNull()
+    expect(byId.get(cancelled.id)!.request_state).toBeNull()
   })
 
   it('denormalizes listing, slot, and buyer fields into each list item', async () => {
@@ -234,7 +244,8 @@ describe('getSellerBookings', () => {
     expect(item).toBeDefined()
     expect(item!.status).toBe('pending')
     expect(item!.amount_cents).toBe(9900)
-    expect(item!.booking_mode).toBe('request')
+    expect(item!.request_state).toBeNull()
+    expect(item!.respond_by).toBeNull()
     expect(item!.listing.id).toBe(listing.id)
     expect(item!.listing.title).toBe('Sunlit Studio')
     expect(item!.listing.location).toBe('Downtown')
