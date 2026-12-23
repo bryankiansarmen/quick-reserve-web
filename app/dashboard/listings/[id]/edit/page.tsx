@@ -1,5 +1,6 @@
-import { redirect, notFound } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireUser } from '@/lib/auth/session'
 import { ListingForm } from '@/features/listings/components/ListingForm'
 
 import { ListingCategory, BOOKING_MODES } from '@/features/listings/validation'
@@ -15,15 +16,8 @@ interface EditListingPageProps {
 
 export default async function EditListingPage({ params }: EditListingPageProps) {
   const { id } = await params
+  const user = await requireUser()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
 
   // Fetch listing. RLS also shows a buyer the unpublished listing of their own
   // booking, so the owner check below is what keeps everyone else out.

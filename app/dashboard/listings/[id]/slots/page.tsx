@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireUser } from '@/lib/auth/session'
 import { fetchSlots } from '@/features/availability/actions'
 import { AddSlotForm } from '@/features/availability/components/AddSlotForm'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
@@ -11,13 +12,9 @@ interface PageProps {
 
 export default async function ListingAvailabilityPage({ params }: PageProps) {
   const { id } = await params
-  const supabase = await createClient()
-  
   // Verify authentication
-  const { data: { user }, error: userError } = await supabase.auth.getUser()
-  if (userError || !user) {
-    redirect('/login')
-  }
+  const user = await requireUser()
+  const supabase = await createClient()
   
   // Fetch listing and verify ownership
   const { data: listing, error: listingError } = await supabase

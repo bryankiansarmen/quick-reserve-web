@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { requireSeller } from '@/lib/auth/session'
 import { ListingForm } from '@/features/listings/components/ListingForm'
 
 export const metadata = {
@@ -8,26 +7,7 @@ export const metadata = {
 }
 
 export default async function NewListingPage() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
-
-  // Verify seller role
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('roles')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.roles?.includes('seller')) {
-    redirect('/dashboard')
-  }
+  await requireSeller()
 
   return (
     <div className="space-y-6">

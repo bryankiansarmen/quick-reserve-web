@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import { requireSeller } from '@/lib/auth/session'
 import ListingStatusToggle from '@/features/listings/components/ListingStatusToggle'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -20,26 +20,8 @@ const categoryLabels: Record<string, string> = {
 }
 
 export default async function SellerListingsPage() {
+  const user = await requireSeller()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
-
-  // Verify seller role
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('roles')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.roles?.includes('seller')) {
-    redirect('/dashboard')
-  }
 
   const { data: listings, error } = await supabase
     .from('listings')

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireSeller } from '@/lib/auth/session'
 import { getSellerEarnings } from '@/features/bookings/queries'
 import { SellerEarningsCard } from '@/features/bookings/components/SellerEarningsCard'
 import { formatPrice } from '@/lib/utils/currency'
@@ -25,25 +25,8 @@ export const metadata: Metadata = {
  * surface another seller's earnings.
  */
 export default async function SellerEarningsPage() {
+  const user = await requireSeller()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('roles')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.roles?.includes('seller')) {
-    redirect('/dashboard')
-  }
 
   const { total_cents, bookings } = await getSellerEarnings(supabase, user.id)
 

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireSeller } from '@/lib/auth/session'
 import { getSellerBookings } from '@/features/bookings/queries'
 import { SellerBookingCard } from '@/features/bookings/components/SellerBookingCard'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -24,25 +24,8 @@ export const metadata: Metadata = {
  * this page can never surface another seller's bookings.
  */
 export default async function SellerBookingsPage() {
+  const user = await requireSeller()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect('/login')
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('roles')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.roles?.includes('seller')) {
-    redirect('/dashboard')
-  }
 
   const { pending, other } = await getSellerBookings(supabase, user.id)
 

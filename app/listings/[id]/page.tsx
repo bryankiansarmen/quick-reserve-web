@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getListingDetail, getSimilarListings } from '@/features/listings/queries'
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentUser } from '@/lib/auth/session'
 import { ImageGallery } from '@/features/listings/components/ImageGallery'
 import { BookingSection } from '@/features/listings/components/BookingSection'
 import { SellerInfoCard } from '@/features/listings/components/SellerInfoCard'
@@ -13,9 +13,6 @@ import { JsonLd } from '@/components/seo/JsonLd'
 import { MapPin, Star } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
-// Cache published listings for 5 minutes to improve performance
-// Draft listings will always be fresh (dynamic above takes precedence)
-export const revalidate = 300
 
 interface ListingDetailPageProps {
   params: Promise<{ id: string }>
@@ -26,7 +23,10 @@ interface ListingDetailPageProps {
  */
 export async function generateMetadata({ params }: ListingDetailPageProps): Promise<Metadata> {
   const resolvedParams = await params
-  const listing = await getListingDetail(resolvedParams.id)
+  // Same arguments as the page, so React cache() shares one read per request
+  // and an owner sees their own draft's title.
+  const user = await getCurrentUser()
+  const listing = await getListingDetail(resolvedParams.id, user?.id)
 
   if (!listing) {
     return {
@@ -90,10 +90,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   const resolvedParams = await params
 
   // Get current user for access control
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
 
   // Fetch listing detail
   const listing = await getListingDetail(resolvedParams.id, user?.id)

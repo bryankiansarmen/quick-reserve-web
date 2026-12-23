@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentProfile, requireUser } from '@/lib/auth/session'
 import { DashboardNav } from '@/components/layout/DashboardNav'
 
 export default async function DashboardLayout({
@@ -7,22 +6,10 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  await requireUser()
+  const profile = await getCurrentProfile()
 
-  if (!user) {
-    redirect('/login')
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('roles')
-    .eq('id', user.id)
-    .single()
-
-  const isSeller = profile?.roles?.includes('seller') ?? false
+  const isSeller = profile?.roles.includes('seller') ?? false
 
   return (
     <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 pb-24 lg:pb-8">
