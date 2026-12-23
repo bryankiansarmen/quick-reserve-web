@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { CATEGORY_OPTIONS } from '@/lib/constants/categories'
 import type { ListingSearchResult } from '@/features/listings/types'
+import { SEARCH_COLUMNS, toListingSearchResult } from '@/features/listings/queries'
 
 /**
  * Fetch the most recent published listings for the homepage "Featured Spaces"
@@ -12,7 +13,7 @@ export async function getFeaturedListings(limit = 8): Promise<ListingSearchResul
 
   const { data, error } = await supabase
     .from('published_listings_with_rating')
-    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode')
+    .select(SEARCH_COLUMNS)
     .eq('status', 'published')
     .order('created_at', { ascending: false })
     .limit(limit)
@@ -25,16 +26,7 @@ export async function getFeaturedListings(limit = 8): Promise<ListingSearchResul
     return []
   }
 
-  return (data || []).map(row => ({
-    id: row.id,
-    title: row.title,
-    price_cents: row.price_cents,
-    location: row.location,
-    images: row.images || [],
-    avg_rating: Number(row.avg_rating ?? 0),
-    review_count: Number(row.review_count ?? 0),
-    booking_mode: row.booking_mode ?? undefined,
-  }))
+  return (data || []).map(toListingSearchResult)
 }
 
 /**

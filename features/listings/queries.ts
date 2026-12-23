@@ -6,6 +6,34 @@ import type {
   ListingDetail,
 } from './types'
 
+export const SEARCH_COLUMNS =
+  'id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode'
+
+type SearchRow = {
+  id: string
+  title: string
+  price_cents: number
+  location: string
+  images: string[] | null
+  avg_rating: number | string | null
+  review_count: number | string | null
+  booking_mode?: 'instant' | 'request' | null
+}
+
+/** Map a row of published_listings_with_rating to the shape the UI renders. */
+export function toListingSearchResult(row: SearchRow): ListingSearchResult {
+  return {
+    id: row.id,
+    title: row.title,
+    price_cents: row.price_cents,
+    location: row.location,
+    images: row.images || [],
+    avg_rating: Number(row.avg_rating ?? 0),
+    review_count: Number(row.review_count ?? 0),
+    booking_mode: row.booking_mode ?? undefined,
+  }
+}
+
 /**
  * Search published listings with filters, sorting, and pagination.
  *
@@ -33,13 +61,11 @@ export async function searchListings(
     sort = 'newest',
   } = params
 
-  // Base query: published listings only, with exact count
+  // Base query: published listings only, with exact count.
+  // The date filter (a free slot starting on that UTC day) is applied in SQL
+  // by the function, so no slot rows travel to the app.
   let query = supabase
-    .from('published_listings_with_rating')
-    .select(
-      'id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode',
-      { count: 'exact' },
-    )
+    .rpc('search_published_listings', { p_day: date ?? null }, { count: 'exact' })
     .eq('status', 'published')
 
   // Apply category filter
@@ -66,57 +92,20 @@ export async function searchListings(
     query = query.lte('price_cents', maxPrice)
   }
 
-  // Apply date filter: has at least one available (unbooked) slot on that date
-  // Optimized to use a single subquery instead of two separate queries
-  if (date) {
-    const startOfDay = `${date}T00:00:00Z`
-    const endOfDay = `${date}T23:59:59.999Z`
-
-    // Use Supabase's subquery capability to filter efficiently
-    // This executes as a single SQL query with a WHERE EXISTS clause
-    const { data: availableListingIds, error: slotsError } = await supabase
-      .from('availability_slots')
-      .select('listing_id')
-      .gte('start_time', startOfDay)
-      .lte('start_time', endOfDay)
-      .eq('is_booked', false)
-
-    if (slotsError) {
-      console.error('[searchListings] Error fetching available slots:', slotsError)
-      throw new Error('Failed to search listings')
-    }
-
-    if (!availableListingIds || availableListingIds.length === 0) {
-      // No listings have available slots on this date - return early
-      return {
-        data: [],
-        pagination: {
-          page,
-          pageSize,
-          total: 0,
-        },
-      }
-    }
-
-    // Extract unique listing IDs and filter main query
-    const uniqueListingIds = [...new Set(availableListingIds.map(row => row.listing_id))]
-    query = query.in('id', uniqueListingIds)
-  }
-
   // Apply sorting
   switch (sort) {
     case 'price_asc':
-      query = query.order('price_cents', { ascending: true })
+      query = query.order('price_cents', { ascending: true }).order('id')
       break
     case 'price_desc':
-      query = query.order('price_cents', { ascending: false })
+      query = query.order('price_cents', { ascending: false }).order('id')
       break
     case 'rating_desc':
-      query = query.order('avg_rating', { ascending: false })
+      query = query.order('avg_rating', { ascending: false }).order('id')
       break
     case 'newest':
     default:
-      query = query.order('created_at', { ascending: false })
+      query = query.order('created_at', { ascending: false }).order('id')
       break
   }
 
@@ -124,8 +113,8 @@ export async function searchListings(
   const offset = (page - 1) * pageSize
   query = query.range(offset, offset + pageSize - 1)
 
-  // Execute query
-  const { data, error, count } = await query
+  // Execute query: the columns are picked last, after the filters and range
+  const { data, error, count } = await query.select(SEARCH_COLUMNS)
 
   if (error) {
     console.error('[searchListings] Supabase query error:', {
@@ -137,29 +126,8 @@ export async function searchListings(
     throw new Error('Failed to search listings')
   }
 
-  // Transform raw rows to search result shape
-  // Deduplicates listings if date filter caused multiple results from slots join
-  const resultsMap = new Map<string, ListingSearchResult>()
-
-  for (const row of data || []) {
-    if (!resultsMap.has(row.id)) {
-      resultsMap.set(row.id, {
-        id: row.id,
-        title: row.title,
-        price_cents: row.price_cents,
-        location: row.location,
-        images: row.images || [],
-        avg_rating: Number(row.avg_rating ?? 0),
-        review_count: Number(row.review_count ?? 0),
-        booking_mode: row.booking_mode ?? undefined,
-      })
-    }
-  }
-
-  const results = Array.from(resultsMap.values())
-
   return {
-    data: results,
+    data: ((data ?? []) as SearchRow[]).map(toListingSearchResult),
     pagination: {
       page,
       pageSize,
@@ -319,7 +287,7 @@ export async function getSimilarListings(
 
   const { data, error } = await supabase
     .from('published_listings_with_rating')
-    .select('id, title, price_cents, location, images, created_at, avg_rating, review_count, booking_mode')
+    .select(SEARCH_COLUMNS)
     .eq('status', 'published')
     .eq('category', category)
     .neq('id', excludeId)
@@ -334,14 +302,5 @@ export async function getSimilarListings(
     return []
   }
 
-  return (data || []).map(row => ({
-    id: row.id,
-    title: row.title,
-    price_cents: row.price_cents,
-    location: row.location,
-    images: row.images || [],
-    avg_rating: Number(row.avg_rating ?? 0),
-    review_count: Number(row.review_count ?? 0),
-    booking_mode: row.booking_mode ?? undefined,
-  }))
+  return (data || []).map(toListingSearchResult)
 }

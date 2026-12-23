@@ -24,18 +24,13 @@ function createMockBuilder(): MockBuilder {
 }
 
 const mockListingsBuilder = createMockBuilder()
-const mockSlotsBuilder = createMockBuilder()
 
 let mockListingsData: MockData[] = []
 let mockListingsCount = 0
-let mockSlotsData: MockData[] = []
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(() => ({
-    from: vi.fn((table: string) => {
-      if (table === 'availability_slots') return mockSlotsBuilder
-      return mockListingsBuilder
-    }),
+    rpc: vi.fn(() => mockListingsBuilder),
   })),
 }))
 
@@ -43,16 +38,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockListingsData = []
   mockListingsCount = 0
-  mockSlotsData = []
 
   mockListingsBuilder.then = (resolve: (value: unknown) => void) => {
     resolve({ data: mockListingsData, error: null, count: mockListingsCount })
     return Promise.resolve({ data: mockListingsData, error: null, count: mockListingsCount })
-  }
-
-  mockSlotsBuilder.then = (resolve: (value: unknown) => void) => {
-    resolve({ data: mockSlotsData, error: null })
-    return Promise.resolve({ data: mockSlotsData, error: null })
   }
 })
 

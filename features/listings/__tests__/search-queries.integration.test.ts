@@ -1,0 +1,217 @@
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  adminClient,
+  anonClient,
+  createListing,
+  createSlot,
+  seedBooking,
+  signUpUser,
+} from '@/tests/helpers/supabase'
+import { searchListings } from '../queries'
+
+// The query builds its own client; hand it whichever one the test sets.
+const server = vi.hoisted(() => ({ client: null as unknown }))
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: async () => server.client,
+}))
+
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
+
+type TestUser = { client: SupabaseClient; user: { id: string } }
+
+/** A day far enough ahead that slots can be created, at 00:00 UTC. */
+function utcDay(daysAhead: number): Date {
+  const d = new Date(Date.now() + daysAhead * DAY_MS)
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
+}
+
+function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
+describe('searchListings', () => {
+  let seller: TestUser
+  let buyer: TestUser
+
+  /** Each test searches its own location, so listings from other tests never match. */
+  const uniqueLocation = (tag: string) => `${tag}-${randomUUID()}`
+
+  async function listingAt(location: string, overrides: Record<string, unknown> = {}) {
+    return createListing(seller.client, seller.user.id, { location, ...overrides })
+  }
+
+  beforeAll(async () => {
+    seller = await signUpUser('sq-seller')
+    buyer = await signUpUser('sq-buyer')
+    server.client = anonClient()
+  })
+
+  describe('pagination', () => {
+    it('shows five listings with the same price exactly once across three pages', async () => {
+      const location = uniqueLocation('ties')
+      const created = await Promise.all(
+        Array.from({ length: 5 }, () => listingAt(location, { price_cents: 7000 })),
+      )
+
+      for (const sort of ['price_asc', 'price_desc', 'newest', 'rating_desc'] as const) {
+        const ids: string[] = []
+        for (const page of [1, 2, 3]) {
+          const result = await searchListings({ location, sort, page, pageSize: 2 })
+          expect(result.pagination.total).toBe(5)
+          ids.push(...result.data.map((l) => l.id))
+        }
+        expect(ids).toHaveLength(5)
+        expect(new Set(ids)).toEqual(new Set(created.map((l) => l.id)))
+      }
+    })
+
+    it('rejects a page past the last one, as it always has', async () => {
+      const location = uniqueLocation('past-end')
+      await listingAt(location)
+      await listingAt(location)
+
+      // PostgREST answers 416 and searchListings turns that into its usual error.
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      await expect(searchListings({ location, page: 9, pageSize: 2 })).rejects.toThrow('Failed to search listings')
+    })
+  })
+
+  describe('date filter', () => {
+    it('includes a listing with a free slot on that UTC day', async () => {
+      const location = uniqueLocation('free')
+      const listing = await listingAt(location)
+      const day = utcDay(20)
+      await createSlot(seller.client, listing.id, new Date(day.getTime() + 23 * HOUR_MS + 30 * 60_000))
+
+      const result = await searchListings({ location, date: isoDate(day) })
+      expect(result.data.map((l) => l.id)).toEqual([listing.id])
+    })
+
+    async function markBooked(slotId: string) {
+      const { error } = await adminClient().from('availability_slots').update({ is_booked: true }).eq('id', slotId)
+      if (error) throw new Error(error.message)
+    }
+
+    it('excludes a listing whose only slot that day is booked', async () => {
+      const location = uniqueLocation('booked')
+      const listing = await listingAt(location)
+      const day = utcDay(21)
+      const slot = await createSlot(seller.client, listing.id, new Date(day.getTime() + 10 * HOUR_MS))
+      await seedBooking({
+        listing_id: listing.id,
+        buyer_id: buyer.user.id,
+        slot_id: slot.id,
+        status: 'confirmed',
+      })
+      await markBooked(slot.id)
+
+      const result = await searchListings({ location, date: isoDate(day) })
+      expect(result.data).toEqual([])
+      expect(result.pagination.total).toBe(0)
+    })
+
+    it('excludes a listing whose only slot starts at 00:00 UTC the next day', async () => {
+      const location = uniqueLocation('next-day')
+      const listing = await listingAt(location)
+      const day = utcDay(22)
+      await createSlot(seller.client, listing.id, new Date(day.getTime() + DAY_MS))
+
+      const result = await searchListings({ location, date: isoDate(day) })
+      expect(result.data).toEqual([])
+    })
+
+    it('includes a listing with a slot at 00:00 UTC on the day', async () => {
+      const location = uniqueLocation('midnight')
+      const listing = await listingAt(location)
+      const day = utcDay(23)
+      await createSlot(seller.client, listing.id, day)
+
+      const result = await searchListings({ location, date: isoDate(day) })
+      expect(result.data.map((l) => l.id)).toEqual([listing.id])
+    })
+
+    it('returns a listing once, counted once, when it has two free slots that day', async () => {
+      const location = uniqueLocation('two-slots')
+      const listing = await listingAt(location)
+      const day = utcDay(24)
+      await createSlot(seller.client, listing.id, new Date(day.getTime() + 8 * HOUR_MS))
+      await createSlot(seller.client, listing.id, new Date(day.getTime() + 12 * HOUR_MS))
+
+      const result = await searchListings({ location, date: isoDate(day) })
+      expect(result.data.map((l) => l.id)).toEqual([listing.id])
+      expect(result.pagination.total).toBe(1)
+    })
+  })
+
+  describe('ratings', () => {
+    it('averages the reviews of a listing and counts them', async () => {
+      const location = uniqueLocation('rated')
+      const listing = await listingAt(location)
+      const admin = adminClient()
+      for (const rating of [4, 5]) {
+        const slot = await createSlot(seller.client, listing.id, new Date(Date.now() + (rating + 30) * DAY_MS))
+        const booking = await seedBooking({
+          listing_id: listing.id,
+          buyer_id: buyer.user.id,
+          slot_id: slot.id,
+          status: 'completed',
+        })
+        const { error } = await admin
+          .from('reviews')
+          .insert({ booking_id: booking.id, reviewer_id: buyer.user.id, rating })
+        if (error) throw new Error(error.message)
+      }
+
+      const result = await searchListings({ location, sort: 'rating_desc' })
+      expect(result.data).toHaveLength(1)
+      expect(result.data[0]).toMatchObject({ id: listing.id, avg_rating: 4.5, review_count: 2 })
+    })
+  })
+
+  describe('who is searching', () => {
+    it('gives a signed-in buyer the same results as a signed-out visitor', async () => {
+      const location = uniqueLocation('same')
+      const day = utcDay(25)
+      const open = await listingAt(location)
+      await createSlot(seller.client, open.id, new Date(day.getTime() + 9 * HOUR_MS))
+      // The buyer can also read this unpublished listing and its slot (they booked it).
+      const draft = await listingAt(location, { status: 'draft' })
+      const draftSlot = await createSlot(seller.client, draft.id, new Date(day.getTime() + 9 * HOUR_MS))
+      await seedBooking({
+        listing_id: draft.id,
+        buyer_id: buyer.user.id,
+        slot_id: draftSlot.id,
+        status: 'confirmed',
+      })
+      // A published listing the buyer booked, with its other slot still free.
+      const booked = await listingAt(location)
+      const bookedSlot = await createSlot(seller.client, booked.id, new Date(day.getTime() + 9 * HOUR_MS))
+      await createSlot(seller.client, booked.id, new Date(day.getTime() + 14 * HOUR_MS))
+      await seedBooking({
+        listing_id: booked.id,
+        buyer_id: buyer.user.id,
+        slot_id: bookedSlot.id,
+        status: 'confirmed',
+      })
+
+      const params = { location, sort: 'price_asc' as const }
+      const withDate = { ...params, date: isoDate(day) }
+
+      server.client = anonClient()
+      const anonAll = await searchListings(params)
+      const anonDated = await searchListings(withDate)
+      server.client = buyer.client
+      const buyerAll = await searchListings(params)
+      const buyerDated = await searchListings(withDate)
+      server.client = anonClient()
+
+      expect(buyerAll).toEqual(anonAll)
+      expect(buyerDated).toEqual(anonDated)
+      expect(anonAll.data.map((l) => l.id).sort()).toEqual([open.id, booked.id].sort())
+      expect(anonDated.data.map((l) => l.id).sort()).toEqual([open.id, booked.id].sort())
+    })
+  })
+})
