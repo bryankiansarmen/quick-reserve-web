@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { requireUser } from '@/lib/auth/session'
 import { ListingForm } from '@/features/listings/components/ListingForm'
 
-import { ListingCategory, BOOKING_MODES } from '@/features/listings/validation'
+import { type ListingCategory, BOOKING_MODES } from '@/lib/constants/listings'
 
 export const metadata = {
   title: 'Edit Listing | Quick Reserve',

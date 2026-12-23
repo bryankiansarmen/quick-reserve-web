@@ -105,6 +105,62 @@ describe('SearchFilters', () => {
     expect(mockOnFilterChange).not.toHaveBeenCalled()
   })
 
+  it('emits nothing for a past date', async () => {
+    const user = userEvent.setup({ delay: null })
+    render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    await user.type(screen.getByLabelText('Available Date'), '2020-01-01')
+    await debounceWait()
+    expect(mockOnFilterChange).not.toHaveBeenCalled()
+  })
+
+  it('emits valid values with page 1 and the default page size', async () => {
+    const user = userEvent.setup({ delay: null })
+    render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    await user.type(screen.getByLabelText('Minimum price'), '10')
+    await user.type(screen.getByLabelText('Maximum price'), '50')
+    await user.type(screen.getByLabelText('Available Date'), '2099-06-15')
+    await debounceWait()
+    await waitFor(() => {
+      expect(mockOnFilterChange).toHaveBeenCalledWith({
+        minPrice: 1000,
+        maxPrice: 5000,
+        date: '2099-06-15',
+        page: 1,
+        pageSize: 20,
+        sort: 'newest',
+      })
+    })
+  })
+
+  it('leaves out a negative price, as before', async () => {
+    const user = userEvent.setup({ delay: null })
+    render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    await user.type(screen.getByLabelText('Minimum price'), '-5')
+    await user.type(screen.getByLabelText('Location'), 'LA')
+    await debounceWait()
+    await waitFor(() => {
+      expect(mockOnFilterChange).toHaveBeenCalledWith(
+        expect.not.objectContaining({ minPrice: expect.anything() })
+      )
+    })
+  })
+
+  it('emits nothing for a price too large to be a whole number of cents', async () => {
+    const user = userEvent.setup({ delay: null })
+    render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    await user.type(screen.getByLabelText('Maximum price'), '1e30')
+    await debounceWait()
+    expect(mockOnFilterChange).not.toHaveBeenCalled()
+  })
+
   it('resets all filters when reset button clicked', async () => {
     const user = userEvent.setup({ delay: null })
 

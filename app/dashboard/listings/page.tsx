@@ -6,17 +6,12 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { Building2 } from 'lucide-react'
+import { CATEGORY_LABELS } from '@/lib/constants/categories'
+import type { ListingCategory } from '@/lib/constants/listings'
 
 export const metadata = {
   title: 'My Listings | Quick Reserve',
   description: 'Manage your space listings on Quick Reserve',
-}
-
-const categoryLabels: Record<string, string> = {
-  'photography-studio': 'Photography Studio',
-  'event-venue': 'Event Venue',
-  'meeting-room': 'Meeting Room',
-  'activity-space': 'Activity Space',
 }
 
 export default async function SellerListingsPage() {
@@ -115,7 +110,7 @@ export default async function SellerListingsPage() {
                     <StatusBadge status={listing.status} />
                   </div>
                   <p className="mt-0.5 text-sm text-fg-muted">
-                    {categoryLabels[listing.category] ?? listing.category} ·{' '}
+                    {CATEGORY_LABELS[listing.category as ListingCategory] ?? listing.category} ·{' '}
                     {listing.location} ·{' '}
                     <span className="font-medium text-fg">
                       ${(listing.price_cents / 100).toFixed(2)} / slot

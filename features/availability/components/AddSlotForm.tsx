@@ -4,7 +4,7 @@ import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
 import { addSlotAction } from '../actions'
-import { formatTimeRange, formatDuration } from '@/features/listings/validation'
+import { formatSlotRange, formatDuration } from '@/lib/utils/time'
 import type { SlotActionState } from '@/features/listings/types'
 
 interface AddSlotFormProps {
@@ -111,7 +111,7 @@ export function AddSlotForm({ listingId }: AddSlotFormProps) {
               </p>
               {state?.conflictingSlot && (
                 <p className="mt-2 text-sm text-amber-700 dark:text-amber-300 font-medium">
-                  Conflicts with: {formatTimeRange(
+                  Conflicts with: {formatSlotRange(
                     state.conflictingSlot.start_time,
                     state.conflictingSlot.end_time
                   )}

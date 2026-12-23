@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { CATEGORY_OPTIONS } from '@/lib/constants/categories'
 import { dollarsToCents } from '@/lib/utils/currency'
-import { searchQuerySchema, type ListingCategory } from '@/features/listings/validation'
+import { LISTING_CATEGORIES, type ListingCategory } from '@/lib/constants/listings'
+import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
 import type { ListingSearchParams } from '@/features/listings/types'
 
 interface SearchFiltersProps {
@@ -23,27 +24,46 @@ interface FilterValues {
   sort: string
 }
 
-/** Builds validated search params from raw input values; null when invalid. */
+const SORTS = ['price_asc', 'price_desc', 'rating_desc', 'newest']
+
+function isCents(value: number | null | undefined): value is number {
+  return value !== null && value !== undefined && Number.isSafeInteger(value) && value >= 0
+}
+
+/**
+ * Builds search params from raw input values; null when the server's schema
+ * would refuse them. Mirrors searchQuerySchema without shipping Zod to the
+ * browser; the server still validates with the full schema.
+ */
 function buildFilters(v: FilterValues): ListingSearchParams | null {
   const minPriceCents = v.minPrice ? dollarsToCents(v.minPrice) : undefined
   const maxPriceCents = v.maxPrice ? dollarsToCents(v.maxPrice) : undefined
 
-  const filters: ListingSearchParams = {
+  // A value dollarsToCents cannot parse is left out, as before; one it parses
+  // to something the schema refuses (such as Infinity) blocks the emit.
+  if (minPriceCents != null && !isCents(minPriceCents)) return null
+  if (maxPriceCents != null && !isCents(maxPriceCents)) return null
+  if (
+    minPriceCents != null &&
+    maxPriceCents != null &&
+    minPriceCents > maxPriceCents
+  ) {
+    return null
+  }
+  if (v.category && !(LISTING_CATEGORIES as readonly string[]).includes(v.category)) return null
+  if (!SORTS.includes(v.sort)) return null
+  if (v.date && (!isRealCalendarDate(v.date) || isPastUtcDay(v.date))) return null
+
+  return {
     ...(v.category && { category: v.category as ListingCategory }),
     ...(v.location && { location: v.location }),
-    ...(minPriceCents !== null && minPriceCents !== undefined && {
-      minPrice: minPriceCents,
-    }),
-    ...(maxPriceCents !== null && maxPriceCents !== undefined && {
-      maxPrice: maxPriceCents,
-    }),
+    ...(minPriceCents != null && { minPrice: minPriceCents }),
+    ...(maxPriceCents != null && { maxPrice: maxPriceCents }),
     ...(v.date && { date: v.date }),
-    sort: v.sort as ListingSearchParams['sort'],
     page: 1,
+    pageSize: 20,
+    sort: v.sort as ListingSearchParams['sort'],
   }
-
-  const result = searchQuerySchema.safeParse(filters)
-  return result.success ? result.data : null
 }
 
 export function SearchFilters({
@@ -94,7 +114,9 @@ export function SearchFilters({
     setDate('')
     setSort('newest')
     const data = { sort: 'newest' as const, page: 1 }
-    lastEmitted.current = JSON.stringify(searchQuerySchema.parse(data))
+    lastEmitted.current = JSON.stringify(
+      buildFilters({ category: '', location: '', minPrice: '', maxPrice: '', date: '', sort: 'newest' })
+    )
     onFilterChange(data)
   }, [onFilterChange])
 

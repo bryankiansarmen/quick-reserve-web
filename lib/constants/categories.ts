@@ -1,4 +1,4 @@
-import type { ListingCategory } from '@/features/listings/validation'
+import type { ListingCategory } from '@/lib/constants/listings'
 
 /**
  * Human-readable labels for listing categories.

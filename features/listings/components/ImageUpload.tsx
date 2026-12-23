@@ -2,7 +2,7 @@
 
 import { useState, ChangeEvent, DragEvent } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { validateImageFile } from '../validation'
+import { validateImageFile } from '@/lib/utils/image-file'
 
 interface ImageUploadProps {
   initialImages?: string[]

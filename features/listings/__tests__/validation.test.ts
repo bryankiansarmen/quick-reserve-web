@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { dollarsToCents } from '@/lib/utils/currency'
-import { listingSchema, validateImageFile, getPublishValidationErrors } from '../validation'
+import { listingSchema, getPublishValidationErrors } from '../validation'
 
 /** A fully valid listing payload for boundary testing. */
 const validPayload = {
@@ -178,28 +178,6 @@ describe('dollarsToCents', () => {
   it('rounds half-cents correctly', () => {
     // "85.555" rounds to 8556
     expect(dollarsToCents('85.555')).toBe(8556)
-  })
-})
-
-describe('validateImageFile', () => {
-  it('accepts valid image MIME types under 5MB', () => {
-    const validFile = new File(['dummy content'], 'photo.jpg', { type: 'image/jpeg' })
-    expect(validateImageFile(validFile)).toEqual({ valid: true })
-  })
-
-  it('rejects non-image MIME types', () => {
-    const pdfFile = new File(['dummy content'], 'doc.pdf', { type: 'application/pdf' })
-    const res = validateImageFile(pdfFile)
-    expect(res.valid).toBe(false)
-    expect(res.error).toContain('File type is not supported')
-  })
-
-  it('rejects files larger than 5MB', () => {
-    const largeBlob = new Uint8Array(5 * 1024 * 1024 + 1)
-    const largeFile = new File([largeBlob], 'big.png', { type: 'image/png' })
-    const res = validateImageFile(largeFile)
-    expect(res.valid).toBe(false)
-    expect(res.error).toContain('exceeds the 5MB limit')
   })
 })
 

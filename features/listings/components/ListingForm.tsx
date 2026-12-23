@@ -2,7 +2,8 @@
 
 import { useActionState, type InputHTMLAttributes } from 'react'
 import { createListingAction, updateListingAction, ListingActionState } from '../actions'
-import { LISTING_CATEGORIES, BOOKING_MODES, ListingFormValues } from '../validation'
+import { LISTING_CATEGORIES, BOOKING_MODES } from '@/lib/constants/listings'
+import type { ListingFormValues } from '../validation'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { ImageUpload } from './ImageUpload'
