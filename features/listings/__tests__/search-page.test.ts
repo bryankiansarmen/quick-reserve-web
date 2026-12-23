@@ -290,4 +290,30 @@ describe('searchListings — mocked Supabase', () => {
     )
     expect(mockListingsBuilder.lt).not.toHaveBeenCalled()
   })
+
+  function answerWithError(code: string, count: number | null) {
+    const response = { data: null, error: { code, message: 'nope' }, count }
+    mockListingsBuilder.then = (resolve) => {
+      resolve(response)
+      return Promise.resolve(response)
+    }
+  }
+
+  it.each([
+    [2, 2],
+    [null, 0],
+  ])('returns an empty page past the last one (count %s)', async (count, total) => {
+    answerWithError('PGRST103', count)
+    await expect(searchListings({ page: 9, pageSize: 5 })).resolves.toEqual({
+      data: [],
+      pagination: { page: 9, pageSize: 5, total },
+    })
+  })
+
+  it('still throws on any other error', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    answerWithError('PGRST100', null)
+    await expect(searchListings({})).rejects.toThrow('Failed to search listings')
+    spy.mockRestore()
+  })
 })

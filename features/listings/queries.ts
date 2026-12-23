@@ -132,6 +132,11 @@ export async function searchListings(
   // Execute query
   const { data, error, count } = await query
 
+  // A page past the last one is an empty page, not a failed search.
+  if (error?.code === 'PGRST103') {
+    return { data: [], pagination: { page, pageSize, total: count ?? 0 } }
+  }
+
   if (error) {
     console.error('[searchListings] Supabase query error:', {
       code: error.code,

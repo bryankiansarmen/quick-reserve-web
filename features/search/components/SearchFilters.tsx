@@ -53,10 +53,10 @@ export function SearchFilters({
   const [category, setCategory] = useState(initialFilters.category || '')
   const [location, setLocation] = useState(initialFilters.location || '')
   const [minPrice, setMinPrice] = useState(
-    initialFilters.minPrice ? (initialFilters.minPrice / 100).toString() : ''
+    initialFilters.minPrice !== undefined ? (initialFilters.minPrice / 100).toString() : ''
   )
   const [maxPrice, setMaxPrice] = useState(
-    initialFilters.maxPrice ? (initialFilters.maxPrice / 100).toString() : ''
+    initialFilters.maxPrice !== undefined ? (initialFilters.maxPrice / 100).toString() : ''
   )
   const [date, setDate] = useState(initialFilters.date || '')
   const [sort, setSort] = useState(initialFilters.sort || 'newest')

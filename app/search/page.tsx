@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { searchListings } from '@/features/listings/queries'
 import { searchQuerySchema } from '@/features/listings/validation'
+import type { PaginatedListingsResponse } from '@/features/listings/types'
 import { SearchPageClient } from '@/features/search/components/SearchPageClient'
 import { JsonLd } from '@/components/seo/JsonLd'
 
@@ -36,8 +37,8 @@ interface SearchPageProps {
  *
  * Responsibilities:
  * - Parse and validate URL query parameters
- * - Fetch initial results server-side for SSR
- * - Pass data to client component for interactivity
+ * - Fetch the results; every filter, sort or page change is a navigation here
+ * - Pass results and parsed filters to the client component
  * - Set SEO metadata
  *
  * URL structure: /search?category=...&location=...&minPrice=...&maxPrice=...&date=...&page=...&sort=...
@@ -69,14 +70,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     ? parseResult.data
     : { sort: 'newest' as const, page: 1 }
 
-  // Fetch initial results server-side for SEO
-  let initialData
+  let results: PaginatedListingsResponse
+  let failed = false
   try {
-    initialData = await searchListings(filters)
+    results = await searchListings(filters)
   } catch (error) {
-    console.error('[SearchPage] Failed to fetch initial listings:', error)
-    // Return empty results on error (error boundary will handle render)
-    initialData = {
+    console.error('[SearchPage] Failed to fetch listings:', error)
+    failed = true
+    results = {
       data: [],
       pagination: { page: 1, pageSize: 20, total: 0 },
     }
@@ -99,12 +100,12 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Suspense fallback={<SearchPageSkeleton />}>
-          <SearchPageClient initialData={initialData} initialFilters={filters} />
+          <SearchPageClient results={results} filters={filters} failed={failed} />
         </Suspense>
       </div>
 
       {/* Structured Data for SEO */}
-      <StructuredData results={initialData} />
+      <StructuredData results={results} />
     </div>
   )
 }
@@ -150,7 +151,7 @@ function SearchPageSkeleton() {
 function StructuredData({
   results,
 }: {
-  results: Awaited<ReturnType<typeof searchListings>>
+  results: PaginatedListingsResponse
 }) {
   const structuredData = {
     '@context': 'https://schema.org',

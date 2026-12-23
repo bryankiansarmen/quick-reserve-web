@@ -72,18 +72,14 @@ describe('searchListings', () => {
       }
     })
 
-    it('rejects a page past the last one, as it always has', async () => {
+    it('returns an empty page past the last one', async () => {
       const location = uniqueLocation('past-end')
       await listingAt(location)
       await listingAt(location)
 
-      // PostgREST answers 416 and searchListings turns that into its usual error.
-      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      try {
-        await expect(searchListings({ location, page: 9, pageSize: 2 })).rejects.toThrow('Failed to search listings')
-      } finally {
-        spy.mockRestore()
-      }
+      const result = await searchListings({ location, page: 9, pageSize: 2 })
+      expect(result.data).toEqual([])
+      expect(result.pagination).toMatchObject({ page: 9, pageSize: 2 })
     })
   })
 

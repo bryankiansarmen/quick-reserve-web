@@ -183,6 +183,28 @@ describe('SearchFilters', () => {
     expect(screen.getByLabelText('Sort By')).toHaveValue('price_asc')
   })
 
+  it('shows a price of 0 from the URL', () => {
+    render(
+      <SearchFilters
+        initialFilters={{ ...initialFilters, minPrice: 0, maxPrice: 0 }}
+        onFilterChange={mockOnFilterChange}
+      />
+    )
+    expect(screen.getByLabelText('Minimum price')).toHaveValue(0)
+    expect(screen.getByLabelText('Maximum price')).toHaveValue(0)
+  })
+
+  it('emits nothing after it unmounts', async () => {
+    const user = userEvent.setup({ delay: null })
+    const { unmount } = render(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    await user.type(screen.getByLabelText('Location'), 'LA')
+    unmount()
+    await debounceWait()
+    expect(mockOnFilterChange).not.toHaveBeenCalled()
+  })
+
   it('resets page to 1 when filters change', async () => {
     const user = userEvent.setup({ delay: null })
 
