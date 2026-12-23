@@ -9,8 +9,9 @@ import type { CheckoutBooking } from './types'
  * `authorized_at` is set when a card hold was recorded. Such a card is charged
  * only after the host accepts, so without `accepted_at` it was never charged.
  *
- * In every other case a charge may still land, and is then refunded
- * automatically. That includes an accepted request cancelled during its charge.
+ * In every other case the card may have been charged without the payment being
+ * recorded, and is then refunded automatically. That includes every accepted
+ * request, whatever ended it.
  */
 export function cancelledBookingMessage(
   booking: Pick<
@@ -20,16 +21,12 @@ export function cancelledBookingMessage(
 ): string {
   if (booking.confirmed_at) return 'This booking was cancelled.'
 
-  const expired = booking.cancel_reason === 'expired'
-
-  if (!booking.authorized_at || (booking.accepted_at && !expired)) {
+  if (!booking.authorized_at || booking.accepted_at) {
     return 'This booking was cancelled, or its hold expired. If your card was charged, the full amount is refunded automatically.'
   }
 
   let reason = 'This booking was cancelled.'
-  if (booking.accepted_at) {
-    reason = "We couldn't complete the payment before the card hold expired."
-  } else if (expired) {
+  if (booking.cancel_reason === 'expired') {
     reason = "The host didn't respond in time."
   } else if (booking.cancel_reason === 'declined') {
     reason = "The host couldn't accept this request."

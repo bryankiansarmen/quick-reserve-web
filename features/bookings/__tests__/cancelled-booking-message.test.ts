@@ -45,17 +45,9 @@ describe('cancelledBookingMessage', () => {
     )
   })
 
-  it('does not blame the host when an accepted request expired unpaid', () => {
-    expect(
-      cancelledBookingMessage({ ...HELD, accepted_at: AT, cancel_reason: 'expired' }),
-    ).toBe(
-      "We couldn't complete the payment before the card hold expired. Your card was not charged and the hold will be released.",
-    )
-  })
-
-  // The charge may have gone through while the booking was being cancelled.
-  it.each(['buyer_cancelled', 'seller_cancelled'] as const)(
-    'does not rule out a charge when an accepted request was cancelled (reason %s)',
+  // The charge may have gone through without being recorded on the booking.
+  it.each(['buyer_cancelled', 'seller_cancelled', 'expired', null] as const)(
+    'does not rule out a charge once the host accepted (reason %s)',
     (cancel_reason) => {
       expect(cancelledBookingMessage({ ...HELD, accepted_at: AT, cancel_reason })).toBe(
         CONDITIONAL_REFUND,

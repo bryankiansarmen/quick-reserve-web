@@ -112,12 +112,36 @@ describe('PATCH /api/bookings/[id] — accept charges the buyer', () => {
   })
 
   it('returns 502 PAYMENT_FAILED when the capture fails', async () => {
-    m.mockCapture.mockRejectedValue(new Error('network down'))
+    m.mockCapture.mockRejectedValue(stripeError('processing_error'))
+    m.mockRetrieve.mockResolvedValue({ status: 'requires_capture' })
 
     const response = await accept()
 
     expect(response.status).toBe(502)
     expect((await response.json()).error).toEqual(PAYMENT_FAILED)
+  })
+
+  it('returns 200 when the capture response was lost but the card was charged', async () => {
+    m.mockCapture.mockRejectedValue(new Error('network down'))
+    m.mockRetrieve.mockResolvedValue({ status: 'succeeded' })
+
+    const response = await accept()
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).data.payment).toBe('captured')
+  })
+
+  it('returns 502 without claiming a failed charge when the result is unknown', async () => {
+    m.mockCapture.mockRejectedValue(new Error('network down'))
+    m.mockRetrieve.mockRejectedValue(new Error('network down'))
+
+    const response = await accept()
+
+    expect(response.status).toBe(502)
+    expect((await response.json()).error).toEqual({
+      code: 'PAYMENT_FAILED',
+      message: "We couldn't confirm the charge yet. Please check again in a moment.",
+    })
   })
 
   it('returns 502 PAYMENT_FAILED when Stripe is not configured', async () => {

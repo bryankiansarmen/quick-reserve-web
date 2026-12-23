@@ -1,15 +1,18 @@
 import Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe/server'
 
-export type CaptureResult = 'captured' | 'hold_expired' | 'failed'
+/** `unknown`: Stripe could not be asked whether the card was charged. */
+export type CaptureResult = 'captured' | 'hold_expired' | 'failed' | 'unknown'
 
 /** Stripe error codes for a card hold that ran out before it was captured. */
 const HOLD_EXPIRED_CODES = ['charge_expired_for_capture', 'capture_charge_authorization_expired']
 
 /**
- * Charge a card hold. Never throws. A hold that was already captured counts as
- * captured, so it is safe to call again after a lost response. No idempotency
- * key is set, because Stripe would replay a stored failure on a later retry.
+ * Charge a card hold. Never throws. An error does not prove that the card was
+ * not charged, because the response may have been lost, so the intent is looked
+ * up after one. A hold that was already captured counts as captured, so it is
+ * safe to call again. No idempotency key is set, because Stripe would replay a
+ * stored failure on a later retry.
  */
 export async function capturePaymentIntent(paymentIntentId: string): Promise<CaptureResult> {
   const stripe = getStripe()
@@ -33,13 +36,11 @@ export async function capturePaymentIntent(paymentIntentId: string): Promise<Cap
       code,
     })
     if (HOLD_EXPIRED_CODES.includes(code)) return 'hold_expired'
-    return code === 'payment_intent_unexpected_state'
-      ? resultFromCurrentStatus(stripe, paymentIntentId)
-      : 'failed'
+    return resultFromCurrentStatus(stripe, paymentIntentId)
   }
 }
 
-/** Explains a refused capture: the intent may already be charged or cancelled. */
+/** Settles a capture that raised an error by the intent's current status. */
 async function resultFromCurrentStatus(
   stripe: Stripe,
   paymentIntentId: string,
@@ -49,17 +50,18 @@ async function resultFromCurrentStatus(
     if (status === 'succeeded') return 'captured'
     if (status === 'canceled') return 'hold_expired'
 
-    console.error('[capturePaymentIntent] Payment Intent cannot be captured:', {
+    console.error('[capturePaymentIntent] Payment Intent was not captured:', {
       paymentIntentId,
       status,
     })
+    return 'failed'
   } catch (error) {
     console.error('[capturePaymentIntent] Failed to retrieve Payment Intent:', {
       paymentIntentId,
       code: stripeErrorCode(error),
     })
+    return 'unknown'
   }
-  return 'failed'
 }
 
 function stripeErrorCode(error: unknown): string {

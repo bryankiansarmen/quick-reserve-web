@@ -219,7 +219,8 @@ function dbErrorResponse(
 
 /**
  * Accept a request, then charge the held card. A failed charge leaves the
- * request accepted but unpaid, so the host can try again.
+ * request accepted but unpaid, so the host can try again. That is also safe
+ * when the result is unknown, because a hold can only be captured once.
  */
 async function handleAcceptance(
   supabase: SupabaseServerClient,
@@ -250,6 +251,12 @@ async function handleAcceptance(
       return errorResponse(
         'PAYMENT_FAILED',
         "We couldn't charge the buyer's card. The booking isn't confirmed yet. Please try again.",
+        502,
+      )
+    case 'unknown':
+      return errorResponse(
+        'PAYMENT_FAILED',
+        "We couldn't confirm the charge yet. Please check again in a moment.",
         502,
       )
   }

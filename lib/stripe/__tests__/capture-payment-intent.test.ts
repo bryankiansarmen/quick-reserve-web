@@ -50,23 +50,33 @@ describe('capturePaymentIntent', () => {
     expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe('failed')
   })
 
-  it.each([
-    ['succeeded', 'captured'],
-    ['canceled', 'hold_expired'],
-    ['requires_payment_method', 'failed'],
-  ])('when capture is refused and the intent is %s, returns %s', async (status, expected) => {
-    m.mockCapture.mockRejectedValue(stripeError('payment_intent_unexpected_state'))
-    m.mockRetrieve.mockResolvedValue({ status })
+  describe.each([
+    ['a refused capture', stripeError('payment_intent_unexpected_state')],
+    ['another Stripe error', stripeError('api_key_expired')],
+    ['a lost response', new Stripe.errors.StripeConnectionError({ message: 'socket hang up' })],
+    ['a non-Stripe error', new Error('network down')],
+  ])('after %s', (_name, error) => {
+    beforeEach(() => {
+      m.mockCapture.mockRejectedValue(error)
+    })
 
-    expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe(expected)
-    expect(m.mockRetrieve).toHaveBeenCalledWith(PAYMENT_INTENT_ID)
-  })
+    it.each([
+      ['succeeded', 'captured'],
+      ['canceled', 'hold_expired'],
+      ['requires_capture', 'failed'],
+      ['requires_payment_method', 'failed'],
+    ])('looks the intent up: %s means %s', async (status, expected) => {
+      m.mockRetrieve.mockResolvedValue({ status })
 
-  it('returns failed when the refused intent cannot be retrieved', async () => {
-    m.mockCapture.mockRejectedValue(stripeError('payment_intent_unexpected_state'))
-    m.mockRetrieve.mockRejectedValue(new Error('network down'))
+      expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe(expected)
+      expect(m.mockRetrieve).toHaveBeenCalledWith(PAYMENT_INTENT_ID)
+    })
 
-    expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe('failed')
+    it('returns unknown when the intent cannot be retrieved', async () => {
+      m.mockRetrieve.mockRejectedValue(new Error('network down'))
+
+      expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe('unknown')
+    })
   })
 
   it.each(['charge_expired_for_capture', 'capture_charge_authorization_expired'])(
@@ -79,16 +89,6 @@ describe('capturePaymentIntent', () => {
     },
   )
 
-  it.each([
-    ['another Stripe error', stripeError('api_key_expired')],
-    ['a non-Stripe error', new Error('network down')],
-  ])('returns failed on %s, without retrieving the intent', async (_name, error) => {
-    m.mockCapture.mockRejectedValue(error)
-
-    expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe('failed')
-    expect(m.mockRetrieve).not.toHaveBeenCalled()
-  })
-
   it('returns failed when Stripe is not configured', async () => {
     m.mockGetStripe.mockReturnValue(null)
 
@@ -97,11 +97,13 @@ describe('capturePaymentIntent', () => {
 
   it('logs the Stripe error code but not its message', async () => {
     m.mockCapture.mockRejectedValue(stripeError('api_key_expired'))
+    m.mockRetrieve.mockRejectedValue(stripeError('lock_timeout'))
 
     await capturePaymentIntent(PAYMENT_INTENT_ID)
 
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls)
     expect(logged).toContain('api_key_expired')
+    expect(logged).toContain('lock_timeout')
     expect(logged).not.toContain('message from Stripe')
   })
 })
