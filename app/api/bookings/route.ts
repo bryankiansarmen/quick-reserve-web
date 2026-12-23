@@ -97,6 +97,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // One value for Stripe and the insert, from the verified slot, never the
+    // request body. A request listing holds the card until the host accepts.
+    const capture_method = slot.booking_mode === 'request' ? 'manual' : 'automatic'
+
     const paymentIntent = await stripe.paymentIntents.create({
       amount: slot.listing_price_cents,
       currency: 'usd',
@@ -112,6 +116,7 @@ export async function POST(request: NextRequest) {
       // Cards (with Apple Pay and Google Pay) settle at once. Slower methods
       // would outlast the 30-minute hold on an unpaid booking.
       payment_method_types: ['card'],
+      capture_method,
     })
 
     const { data: booking, error: bookingError } = await createPendingBooking(
@@ -122,6 +127,7 @@ export async function POST(request: NextRequest) {
         slot_id,
         stripe_payment_intent_id: paymentIntent.id,
         amount_cents: slot.listing_price_cents,
+        capture_method,
       },
     )
 

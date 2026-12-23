@@ -5,124 +5,94 @@ import { PATCH } from '@/app/api/bookings/[id]/route'
 const BOOKING_ID = '550e8400-e29b-41d4-a716-446655440000'
 
 const m = vi.hoisted(() => ({
-  mockFetchSingle: vi.fn(),
-  mockUpdateSingle: vi.fn(),
+  mockRpc: vi.fn(),
   mockGetStripe: vi.fn(),
   mockCancelPaymentIntent: vi.fn(),
 }))
 
+// No `from`: the route must leave every check to decline_booking().
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: {
       getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'seller-1' } }, error: null }),
     },
-    from: () => ({
-      select: () => ({ eq: () => ({ single: m.mockFetchSingle }) }),
-      update: () => ({
-        eq: () => ({ select: () => ({ single: m.mockUpdateSingle }) }),
-      }),
-    }),
+    rpc: m.mockRpc,
   }),
 }))
 
 vi.mock('@/lib/stripe/server', () => ({ getStripe: m.mockGetStripe }))
 
-function callPATCH(action: 'accept' | 'decline') {
+function decline() {
   const request = new NextRequest(`http://localhost:3000/api/bookings/${BOOKING_ID}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action: 'decline' }),
   })
   return PATCH(request, { params: Promise.resolve({ id: BOOKING_ID }) })
-}
-
-function pendingBooking(paymentIntentId: string | null) {
-  return {
-    data: {
-      id: BOOKING_ID,
-      status: 'pending',
-      stripe_payment_intent_id: paymentIntentId,
-      listing: { booking_mode: 'request' },
-    },
-    error: null,
-  }
 }
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  m.mockFetchSingle.mockResolvedValue(pendingBooking('pi_test_123'))
+  m.mockRpc
+    .mockReset()
+    .mockResolvedValue({ data: { stripe_payment_intent_id: 'pi_test_123' }, error: null })
   m.mockCancelPaymentIntent.mockReset().mockResolvedValue({})
-  m.mockGetStripe.mockReset().mockReturnValue({ paymentIntents: { cancel: m.mockCancelPaymentIntent } })
+  m.mockGetStripe
+    .mockReset()
+    .mockReturnValue({ paymentIntents: { cancel: m.mockCancelPaymentIntent } })
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('PATCH /api/bookings/[id] — decline releases the Payment Intent', () => {
+describe('PATCH /api/bookings/[id] — decline releases the card hold', () => {
   it('cancels the Payment Intent after the decline is saved', async () => {
-    m.mockUpdateSingle.mockResolvedValue({
-      data: { id: BOOKING_ID, status: 'cancelled' },
-      error: null,
-    })
-
-    const response = await callPATCH('decline')
+    const response = await decline()
 
     expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: { id: BOOKING_ID, status: 'cancelled' } })
+    expect(m.mockRpc).toHaveBeenCalledWith('decline_booking', { p_booking_id: BOOKING_ID })
     expect(m.mockCancelPaymentIntent).toHaveBeenCalledWith('pi_test_123')
-  })
-
-  it('does not cancel the Payment Intent on accept', async () => {
-    m.mockUpdateSingle.mockResolvedValue({
-      data: { id: BOOKING_ID, status: 'confirmed' },
-      error: null,
-    })
-
-    const response = await callPATCH('accept')
-
-    expect(response.status).toBe(200)
-    expect(m.mockCancelPaymentIntent).not.toHaveBeenCalled()
-  })
-
-  it('does not cancel the Payment Intent when the decline was not saved', async () => {
-    m.mockUpdateSingle.mockResolvedValue({
-      data: null,
-      error: { code: 'PGRST116', message: 'blocked' },
-    })
-
-    const response = await callPATCH('decline')
-
-    expect(response.status).toBe(403)
-    expect(m.mockCancelPaymentIntent).not.toHaveBeenCalled()
+    expect(m.mockRpc.mock.invocationCallOrder[0]).toBeLessThan(
+      m.mockCancelPaymentIntent.mock.invocationCallOrder[0],
+    )
   })
 
   it('still returns 200 when Stripe rejects the cancellation', async () => {
-    m.mockUpdateSingle.mockResolvedValue({
-      data: { id: BOOKING_ID, status: 'cancelled' },
-      error: null,
-    })
     m.mockCancelPaymentIntent.mockRejectedValue(new Error('payment_intent_unexpected_state'))
 
-    const response = await callPATCH('decline')
-    const body = await response.json()
+    const response = await decline()
 
     expect(response.status).toBe(200)
-    expect(body.data.status).toBe('cancelled')
+    expect((await response.json()).data.status).toBe('cancelled')
     expect(console.error).toHaveBeenCalled()
   })
 
   it('does not call Stripe when the booking has no Payment Intent', async () => {
-    m.mockFetchSingle.mockResolvedValue(pendingBooking(null))
-    m.mockUpdateSingle.mockResolvedValue({
-      data: { id: BOOKING_ID, status: 'cancelled' },
-      error: null,
-    })
+    m.mockRpc.mockResolvedValue({ data: { stripe_payment_intent_id: null }, error: null })
 
-    const response = await callPATCH('decline')
+    const response = await decline()
 
     expect(response.status).toBe(200)
     expect(m.mockGetStripe).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['BKC01', 401, 'UNAUTHENTICATED'],
+    ['BKC02', 404, 'NOT_FOUND'],
+    ['22P02', 404, 'NOT_FOUND'],
+    ['BKC03', 403, 'FORBIDDEN'],
+    ['BKC04', 400, 'INVALID_ACTION'],
+    ['08006', 500, 'INTERNAL_ERROR'],
+  ])('maps the database error %s to %i %s and keeps the hold', async (dbCode, status, code) => {
+    m.mockRpc.mockResolvedValue({ data: null, error: { code: dbCode, message: 'refused' } })
+
+    const response = await decline()
+
+    expect(response.status).toBe(status)
+    expect((await response.json()).error.code).toBe(code)
     expect(m.mockCancelPaymentIntent).not.toHaveBeenCalled()
   })
 })

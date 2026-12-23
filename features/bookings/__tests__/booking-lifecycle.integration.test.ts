@@ -52,12 +52,16 @@ async function givenBooking({
   mode = 'request',
   status,
   createdAt,
+  authorizedAt,
+  respondBy,
   slotStart,
   slotEnd,
 }: {
   mode?: 'instant' | 'request'
   status?: BookingStatus
   createdAt?: Date
+  authorizedAt?: Date
+  respondBy?: Date
   slotStart?: Date
   slotEnd?: Date
 } = {}) {
@@ -73,6 +77,8 @@ async function givenBooking({
     stripe_payment_intent_id: paymentIntentId,
     ...(status && { status }),
     ...(createdAt && { created_at: createdAt.toISOString() }),
+    ...(authorizedAt && { authorized_at: authorizedAt.toISOString() }),
+    ...(respondBy && { respond_by: respondBy.toISOString() }),
   })
   return { id, listingId: listing.id, slotId: slot.id, paymentIntentId }
 }
@@ -134,13 +140,9 @@ describe('confirm_booking', () => {
     expect(await readBooking(id)).toEqual(afterFirst)
   })
 
-  it('records the payment for a booking the seller already accepted', async () => {
-    const { id, paymentIntentId } = await givenBooking()
-    const { error } = await seller.client
-      .from('bookings')
-      .update({ status: 'confirmed' })
-      .eq('id', id)
-    expect(error).toBeNull()
+  it('records the payment for a booking that was confirmed without one', async () => {
+    // Sellers could once confirm before payment, so such rows exist.
+    const { id, paymentIntentId } = await givenBooking({ status: 'confirmed' })
     expect(await readBooking(id)).toMatchObject({
       status: 'confirmed',
       confirmed_at: null,
@@ -347,8 +349,12 @@ describe('run_booking_lifecycle: pending bookings', () => {
     expect((await readBooking(id)).status).toBe('pending')
   })
 
-  it('keeps an old request while its slot is in the future', async () => {
-    const { id } = await givenBooking({ createdAt: minutesFromNow(-31) })
+  it('keeps an old request with a card hold while its slot is in the future', async () => {
+    const { id } = await givenBooking({
+      createdAt: minutesFromNow(-31),
+      authorizedAt: minutesFromNow(-30),
+      respondBy: minutesFromNow(60),
+    })
 
     await runLifecycle()
 

@@ -107,6 +107,20 @@ describe('updateBookingSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it.each(['pending', 'confirmed'])('accepts cancel with expected_status %s', (expected_status) => {
+    const result = updateBookingSchema.safeParse({ action: 'cancel', expected_status })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data).toEqual({ action: 'cancel', expected_status })
+  })
+
+  it.each(['cancelled', 'completed', '', null])(
+    'rejects cancel with expected_status %s',
+    (expected_status) => {
+      const result = updateBookingSchema.safeParse({ action: 'cancel', expected_status })
+      expect(result.success).toBe(false)
+    },
+  )
+
   it('rejects an unknown action', () => {
     const result = updateBookingSchema.safeParse({ action: 'approve' })
     expect(result.success).toBe(false)

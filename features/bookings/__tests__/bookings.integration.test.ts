@@ -164,14 +164,14 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
         buyer_id: buyer.id,
         slot_id: slot.id,
         amount_cents: 5000,
+        capture_method: 'manual',
       })
       .select()
       .single()
 
-    const { error: cancelErr } = await sellerClient
-      .from('bookings')
-      .update({ status: 'cancelled' })
-      .eq('id', booking!.id)
+    const { error: cancelErr } = await sellerClient.rpc('cancel_booking', {
+      p_booking_id: booking!.id,
+    })
 
     expect(cancelErr).toBeNull()
 
@@ -182,6 +182,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
         buyer_id: buyer.id,
         slot_id: slot.id,
         amount_cents: 5000,
+        capture_method: 'manual',
       })
 
     expect(secondErr).toBeNull()
@@ -247,6 +248,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
       buyer_id: buyer.id,
       slot_id: slot.id,
       amount_cents: 5000,
+      capture_method: 'manual',
     }
 
     const { data: b1 } = await buyerClient
@@ -255,7 +257,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
       .select()
       .single()
 
-    await sellerClient.from('bookings').update({ status: 'cancelled' }).eq('id', b1!.id)
+    await sellerClient.rpc('cancel_booking', { p_booking_id: b1!.id })
 
     const { data: b2 } = await buyerClient
       .from('bookings')
@@ -263,7 +265,7 @@ describe('bookings table — one_active_booking_per_slot constraint', () => {
       .select()
       .single()
 
-    await sellerClient.from('bookings').update({ status: 'cancelled' }).eq('id', b2!.id)
+    await sellerClient.rpc('cancel_booking', { p_booking_id: b2!.id })
 
     const { data: b3 } = await buyerClient
       .from('bookings')
@@ -428,7 +430,7 @@ describe('bookings table — RLS policies for INSERT', () => {
 })
 
 describe('bookings table — RLS policies for UPDATE', () => {
-  it('seller can update booking status on their listing\'s booking', async () => {
+  it('seller cannot update booking status directly', async () => {
     const { client: sellerClient, user: seller } = await signUpSeller('rlx-upd-own')
     const { user: buyer } = await signUpBuyer('rlx-upd-own')
     createdUserIds.push(seller.id, buyer.id)
@@ -443,15 +445,12 @@ describe('bookings table — RLS policies for UPDATE', () => {
       amount_cents: 5000,
     })
 
-    const { data: updated, error } = await sellerClient
+    const { error } = await sellerClient
       .from('bookings')
       .update({ status: 'confirmed' })
       .eq('id', booking.id)
-      .select()
-      .single()
 
-    expect(error).toBeNull()
-    expect(updated!.status).toBe('confirmed')
+    expect(error?.code).toBe('42501')
   })
 
   it('buyer cannot update booking status', async () => {
@@ -469,14 +468,12 @@ describe('bookings table — RLS policies for UPDATE', () => {
       amount_cents: 5000,
     })
 
-    const { data: result, error } = await buyerClient
+    const { error } = await buyerClient
       .from('bookings')
       .update({ status: 'confirmed' })
       .eq('id', booking.id)
-      .select()
 
-    expect(error).toBeNull()
-    expect(result).toEqual([])
+    expect(error?.code).toBe('42501')
   })
 })
 

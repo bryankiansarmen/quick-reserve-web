@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '@/components/ui/Toast'
 import { BookingCard } from '../components/BookingCard'
+import { formatDateTime } from '@/lib/utils/time'
 import type { BuyerBookingListItem } from '../types'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 
 function makeBooking(
   overrides: Partial<BuyerBookingListItem> = {},
@@ -13,6 +19,10 @@ function makeBooking(
     status,
     amount_cents: 8500,
     created_at: '2026-07-20T12:00:00Z',
+    capture_method: 'automatic',
+    authorized_at: null,
+    respond_by: null,
+    accepted_at: null,
     has_review: false,
     // Default mirrors the data layer: pending/confirmed bookings with a
     // future slot are cancellable. Tests override it to model started slots.
@@ -67,6 +77,42 @@ describe('BookingCard Component', () => {
 
     const link = screen.getByRole('link', { name: 'Complete payment' })
     expect(link).toHaveAttribute('href', `/checkout/${booking.id}`)
+  })
+
+  describe('for a pending request with a card hold', () => {
+    const held = {
+      status: 'pending',
+      capture_method: 'manual',
+      authorized_at: '2026-08-08T09:00:00Z',
+      respond_by: '2026-08-10T07:00:00Z',
+    } as const
+
+    it('shows the deadline for the host instead of "Complete payment"', () => {
+      render(<BookingCard booking={makeBooking(held)} />, { wrapper: ToastProvider })
+
+      expect(
+        screen.getByText(`Waiting for host · answer by ${formatDateTime(held.respond_by)}`),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Complete payment' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+    })
+
+    it('no longer waits for the host once the host accepted', () => {
+      render(
+        <BookingCard booking={makeBooking({ ...held, accepted_at: '2026-08-09T09:00:00Z' })} />,
+        { wrapper: ToastProvider },
+      )
+
+      expect(screen.getByText('Host accepted. Confirming your payment…')).toBeInTheDocument()
+      expect(screen.queryByText(/Waiting for host/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Complete payment' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows "Complete payment" for a request without a card hold', () => {
+    render(<BookingCard booking={makeBooking({ capture_method: 'manual' })} />, { wrapper: ToastProvider })
+
+    expect(screen.getByRole('link', { name: 'Complete payment' })).toBeInTheDocument()
   })
 
   it('shows a "View confirmation" CTA for a confirmed booking', () => {
@@ -133,5 +179,30 @@ describe('BookingCard Component', () => {
     expect(
       screen.queryByRole('button', { name: 'Leave review' }),
     ).not.toBeInTheDocument()
+  })
+  it('keeps the inline cancel error when the refreshed booking is confirmed', async () => {
+    const user = userEvent.setup()
+    const message = 'This booking was just confirmed and the card was charged.'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: { code: 'STATUS_CHANGED', message } }),
+      }),
+    )
+
+    const { rerender } = render(<BookingCard booking={makeBooking({ respond_by: '2026-08-10T07:00:00Z' })} />, { wrapper: ToastProvider })
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel booking' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+
+    rerender(<BookingCard booking={makeBooking({ status: 'confirmed' })} />)
+
+    expect(screen.getByText('Confirmed')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('There is no automatic refund')
+
+    vi.unstubAllGlobals()
   })
 })

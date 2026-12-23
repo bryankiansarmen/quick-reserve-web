@@ -18,8 +18,8 @@ export const metadata: Metadata = {
  * Seller bookings dashboard.
  *
  * SSR page: requires a session with the `seller` role, then renders two
- * static sections — Pending (request-to-book bookings awaiting a decision,
- * with accept/decline controls) and History (every other status). RLS on
+ * static sections — Requests (bookings waiting for the host's answer or being
+ * charged after acceptance) and Other bookings (everything else). RLS on
  * `bookings` scopes the query to the authenticated seller's listings, so
  * this page can never surface another seller's bookings.
  */
@@ -55,17 +55,17 @@ export default async function SellerBookingsPage() {
         <p className="mt-1 text-sm text-fg-muted">
           {pending.length + other.length === 0
             ? 'No bookings yet'
-            : `${pending.length} pending · ${other.length} past`}
+            : `${pending.length} ${pending.length === 1 ? 'request' : 'requests'} · ${other.length} other`}
         </p>
       </header>
 
-      {/* Pending — needs action */}
+      {/* Requests — the host's answer is needed or the charge is in progress */}
       <section aria-labelledby="pending-heading">
         <h2
           id="pending-heading"
           className="mb-4 text-xl font-semibold text-fg"
         >
-          Pending
+          Requests
         </h2>
         {pending.length > 0 ? (
           <ul className="space-y-3">
@@ -75,19 +75,19 @@ export default async function SellerBookingsPage() {
           </ul>
         ) : (
           <SellerSectionEmpty
-            title="No bookings waiting for a decision"
-            description="New booking requests will appear here."
+            title="No requests need your attention"
+            description="Requests appear here once the buyer's card is held."
           />
         )}
       </section>
 
-      {/* History — every other status */}
+      {/* Other bookings — every booking not in Requests */}
       <section aria-labelledby="history-heading">
         <h2
           id="history-heading"
           className="mb-4 text-xl font-semibold text-fg"
         >
-          History
+          Other bookings
         </h2>
         {other.length > 0 ? (
           <ul className="space-y-3">
@@ -96,8 +96,8 @@ export default async function SellerBookingsPage() {
             ))}
           </ul>
         ) : (
-          // Only one "Manage listings" CTA: skip it here when Pending is empty too.
-          <SellerSectionEmpty title="No past bookings yet" showAction={pending.length > 0} />
+          // Only one "Manage listings" CTA: skip it here when Requests is empty too.
+          <SellerSectionEmpty title="No other bookings yet" showAction={pending.length > 0} />
         )}
       </section>
     </div>

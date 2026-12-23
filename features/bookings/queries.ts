@@ -1,5 +1,5 @@
 import { SupabaseClient, PostgrestError } from '@supabase/supabase-js'
-import { Booking, CheckoutBooking, BuyerBookingListItem, BuyerBookingsList, SellerBookingListItem, SellerBookingsList, SellerEarnings, SellerEarningsBooking } from './types'
+import { Booking, CheckoutBooking, BuyerBookingListItem, BuyerBookingsList, SellerBookingListItem, SellerBookingsList, SellerRequestState, SellerEarnings, SellerEarningsBooking } from './types'
 
 export interface VerifiedSlot {
   id: string
@@ -8,6 +8,7 @@ export interface VerifiedSlot {
   listing_title: string
   seller_id: string
   start_time: string
+  booking_mode: 'instant' | 'request'
 }
 
 export async function verifySlotAvailability(
@@ -25,7 +26,8 @@ export async function verifySlotAvailability(
         title,
         price_cents,
         seller_id,
-        status
+        status,
+        booking_mode
       )
     `)
     .eq('id', slotId)
@@ -47,6 +49,7 @@ export async function verifySlotAvailability(
     listing_title: listing.title,
     seller_id: listing.seller_id,
     start_time: data.start_time,
+    booking_mode: listing.booking_mode,
   }
 }
 
@@ -58,6 +61,7 @@ export async function createPendingBooking(
     slot_id: string
     stripe_payment_intent_id: string
     amount_cents: number
+    capture_method: 'automatic' | 'manual'
   }
 ): Promise<{ data: Booking | null; error: PostgrestError | null }> {
   const { data, error } = await supabase
@@ -69,6 +73,7 @@ export async function createPendingBooking(
       status: 'pending',
       stripe_payment_intent_id: booking.stripe_payment_intent_id,
       amount_cents: booking.amount_cents,
+      capture_method: booking.capture_method,
     })
     .select()
     .single()
@@ -102,6 +107,11 @@ export async function getCheckoutBooking(
       amount_cents,
       created_at,
       confirmed_at,
+      capture_method,
+      authorized_at,
+      respond_by,
+      accepted_at,
+      cancel_reason,
       slot:availability_slots(
         id,
         start_time,
@@ -138,6 +148,11 @@ export async function getCheckoutBooking(
       amount_cents: data.amount_cents,
       created_at: data.created_at,
       confirmed_at: data.confirmed_at,
+      capture_method: data.capture_method,
+      authorized_at: data.authorized_at,
+      respond_by: data.respond_by,
+      accepted_at: data.accepted_at,
+      cancel_reason: data.cancel_reason,
     },
     listing: {
       id: listing.id,
@@ -184,6 +199,10 @@ export async function getBuyerBookings(
       status,
       amount_cents,
       created_at,
+      capture_method,
+      authorized_at,
+      respond_by,
+      accepted_at,
       slot:availability_slots(
         start_time,
         end_time
@@ -226,6 +245,10 @@ export async function getBuyerBookings(
       status: row.status,
       amount_cents: row.amount_cents,
       created_at: row.created_at,
+      capture_method: row.capture_method,
+      authorized_at: row.authorized_at,
+      respond_by: row.respond_by,
+      accepted_at: row.accepted_at,
       // reviews.booking_id is UNIQUE, so PostgREST embeds a single object
       // (one-to-one) rather than an array. Handle both shapes defensively.
       has_review: Array.isArray(row.reviews)
@@ -269,6 +292,22 @@ export async function getBuyerBookings(
 }
 
 /**
+ * The state of a request-to-book booking, read from the booking alone (never
+ * from the listing's current mode, which can change after booking).
+ */
+function sellerRequestState(row: {
+  status: string
+  capture_method: string
+  authorized_at: string | null
+  accepted_at: string | null
+}): SellerRequestState | null {
+  if (row.status !== 'pending' || row.capture_method !== 'manual') return null
+  if (row.accepted_at) return 'confirming'
+  if (row.authorized_at) return 'awaiting_host'
+  return 'awaiting_payment'
+}
+
+/**
  * Fetch every booking across the authenticated seller's listings.
  *
  * RLS also lets a buyer read their own bookings, so a user who is both
@@ -276,8 +315,9 @@ export async function getBuyerBookings(
  * the explicit `listing.seller_id` filter keep this to bookings on the
  * user's own listings.
  *
- * Items are split into `pending` (status `pending` — the accept/decline
- * queue) and `other` (every other status) after a single round-trip,
+ * Items are split into `pending` (requests awaiting the host's answer, or
+ * being charged after acceptance) and `other` (every other booking, including
+ * pending ones still waiting for the buyer's card) after a single round-trip,
  * mirroring the buyer list's single-query contract.
  *
  * A query failure resolves to empty lists (with a logged error) so the page
@@ -295,6 +335,10 @@ export async function getSellerBookings(
       status,
       amount_cents,
       created_at,
+      capture_method,
+      authorized_at,
+      respond_by,
+      accepted_at,
       slot:availability_slots(
         start_time,
         end_time
@@ -303,8 +347,7 @@ export async function getSellerBookings(
         id,
         title,
         location,
-        images,
-        booking_mode
+        images
       ),
       buyer:profiles(
         full_name
@@ -338,7 +381,8 @@ export async function getSellerBookings(
       status: row.status,
       amount_cents: row.amount_cents,
       created_at: row.created_at,
-      booking_mode: listing.booking_mode,
+      request_state: sellerRequestState(row),
+      respond_by: row.respond_by,
       can_cancel: new Date(slot.start_time) >= now && row.status !== 'cancelled' && row.status !== 'completed',
       listing: {
         id: listing.id,
@@ -358,7 +402,9 @@ export async function getSellerBookings(
       },
     }
 
-    if (row.status === 'pending') {
+    // Only requests that need, or have had, the host's answer are "pending" here;
+    // unpaid requests and unpaid instant bookings stay in `other`.
+    if (item.request_state === 'awaiting_host' || item.request_state === 'confirming') {
       pending.push(item)
     } else {
       other.push(item)

@@ -26,6 +26,13 @@ export function adminClient(): SupabaseClient {
   })
 }
 
+/** A client that is not signed in. */
+export function anonClient(): SupabaseClient {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  })
+}
+
 export async function signUpUser(
   tag: string,
 ): Promise<{ client: SupabaseClient; user: User }> {
@@ -98,6 +105,11 @@ export async function seedBooking(fields: {
   stripe_payment_intent_id?: string
   created_at?: string
   confirmed_at?: string
+  capture_method?: 'automatic' | 'manual'
+  authorized_at?: string
+  respond_by?: string
+  accepted_at?: string
+  cancel_reason?: 'buyer_cancelled' | 'seller_cancelled' | 'declined' | 'expired'
 }): Promise<{ id: string }> {
   const { data, error } = await adminClient()
     .from('bookings')

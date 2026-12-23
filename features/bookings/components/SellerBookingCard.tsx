@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import { formatPrice } from '@/lib/utils/currency'
-import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
+import { formatAvailabilityDate, formatDateTime, formatTimeRange } from '@/lib/utils/time'
 import { isAllowedImageSrc } from '@/lib/utils/image'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import type { SellerBookingListItem } from '../types'
@@ -15,14 +15,14 @@ interface SellerBookingCardProps {
  * SellerBookingCard: single incoming booking row for the seller dashboard.
  *
  * Server component — mirrors the buyer BookingCard layout but shows the
- * buyer's name instead of the location subtitle, and renders accept/decline
- * controls only when the listing is request-to-book AND the booking is still
- * pending.
+ * buyer's name instead of the location subtitle. A pending request shows what
+ * it is waiting for: the buyer's card, the host's answer (accept/decline), or
+ * the charge after acceptance (try again).
  */
 export function SellerBookingCard({ booking }: SellerBookingCardProps) {
   const { listing, slot, status } = booking
 
-  const canAcceptOrDecline = booking.booking_mode === 'request' && status === 'pending'
+  const { request_state: requestState } = booking
 
   return (
     <li
@@ -93,8 +93,31 @@ export function SellerBookingCard({ booking }: SellerBookingCardProps) {
             <span className="text-lg font-semibold text-fg">
               {formatPrice(booking.amount_cents)}
             </span>
-            {canAcceptOrDecline && <AcceptDeclineActions bookingId={booking.id} />}
-            {booking.can_cancel && <CancelBookingButton bookingId={booking.id} />}
+            {requestState === 'awaiting_payment' && (
+              <p className="text-sm text-fg-muted">Waiting for the buyer&apos;s card</p>
+            )}
+            {/* One slot for both answerable states, so a failed accept that moves the
+                booking to confirming keeps the inline error. */}
+            {(requestState === 'awaiting_host' || requestState === 'confirming') && (
+              <div className="flex flex-col items-end gap-1.5">
+                {requestState === 'confirming' ? (
+                  <p role="status" className="text-sm text-fg-muted">Confirming payment</p>
+                ) : (
+                  booking.respond_by && (
+                    <p className="text-sm text-fg-muted">
+                      Answer by {formatDateTime(booking.respond_by)}
+                    </p>
+                  )
+                )}
+                <AcceptDeclineActions
+                  bookingId={booking.id}
+                  confirming={requestState === 'confirming'}
+                />
+              </div>
+            )}
+            {booking.can_cancel && (
+              <CancelBookingButton bookingId={booking.id} status={status} />
+            )}
           </div>
         </div>
       </div>

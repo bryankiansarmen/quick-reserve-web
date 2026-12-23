@@ -149,6 +149,7 @@ describeIntegration('cancel_booking state transitions', () => {
         buyer_id: buyer.id,
         slot_id: slot.id,
         amount_cents: 5000,
+        capture_method: 'manual',
       })
       .select('status')
       .single()
