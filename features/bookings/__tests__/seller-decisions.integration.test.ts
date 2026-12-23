@@ -73,6 +73,20 @@ async function givenHeldRequest(fields: SeedFields = {}) {
   return { id, listingId: listing.id, paymentIntentId }
 }
 
+/** Moves a booking's slot so it starts this many minutes from now (negative: started). */
+async function moveSlotStart(bookingId: string, minutes: number) {
+  const { slot_id: slotId } = await readBooking(bookingId)
+  const start = new Date(Date.now() + minutes * MINUTE_MS)
+  const { error } = await admin
+    .from('availability_slots')
+    .update({
+      start_time: start.toISOString(),
+      end_time: new Date(start.getTime() + 2 * HOUR * MINUTE_MS).toISOString(),
+    })
+    .eq('id', slotId)
+  if (error) throw new Error(`moveSlotStart failed: ${error.message}`)
+}
+
 function decide(client: SupabaseClient, decision: Decision, id: string) {
   return client.rpc(decision, { p_booking_id: id })
 }
@@ -135,6 +149,54 @@ describe('accept_booking', () => {
 
     expect(error).toBeNull()
     expect(data).toEqual({ stripe_payment_intent_id: paymentIntentId })
+  })
+})
+
+describe('accept_booking once the slot has started', () => {
+  it('refuses a retry of an accepted, unpaid request (BKC05) and changes nothing', async () => {
+    const { id } = await givenHeldRequest({ respond_by: at(-2 * HOUR), accepted_at: at(-3 * HOUR) })
+    await moveSlotStart(id, -1)
+    const before = await readBooking(id)
+
+    const { data, error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error?.code).toBe('BKC05')
+    expect(data).toBeNull()
+    expect(await readBooking(id)).toEqual(before)
+  })
+
+  it('still retries after respond_by while the slot has not started', async () => {
+    const { id, paymentIntentId } = await givenHeldRequest({
+      respond_by: at(-2 * HOUR),
+      accepted_at: at(-3 * HOUR),
+    })
+    await moveSlotStart(id, 30)
+
+    const { data, error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error).toBeNull()
+    expect(data).toEqual({ stripe_payment_intent_id: paymentIntentId })
+  })
+
+  it('gives a first accept after respond_by BKC06, even though the slot has started', async () => {
+    const { id } = await givenHeldRequest({ respond_by: at(-2 * HOUR) })
+    await moveSlotStart(id, -1)
+
+    const { error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error?.code).toBe('BKC06')
+    expect((await readBooking(id)).accepted_at).toBeNull()
+  })
+
+  it('refuses a first accept before respond_by once the slot has started (BKC05)', async () => {
+    // respond_by is normally never after the slot start; here it is.
+    const { id } = await givenHeldRequest({ respond_by: at(HOUR) })
+    await moveSlotStart(id, -1)
+
+    const { error } = await decide(seller.client, 'accept_booking', id)
+
+    expect(error?.code).toBe('BKC05')
+    expect((await readBooking(id)).accepted_at).toBeNull()
   })
 })
 
