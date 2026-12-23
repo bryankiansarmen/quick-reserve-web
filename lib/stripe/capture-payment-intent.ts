@@ -3,6 +3,9 @@ import { getStripe } from '@/lib/stripe/server'
 
 export type CaptureResult = 'captured' | 'hold_expired' | 'failed'
 
+/** Stripe error codes for a card hold that ran out before it was captured. */
+const HOLD_EXPIRED_CODES = ['charge_expired_for_capture', 'capture_charge_authorization_expired']
+
 /**
  * Charge a card hold. Never throws. A hold that was already captured counts as
  * captured, so it is safe to call again after a lost response. No idempotency
@@ -29,6 +32,7 @@ export async function capturePaymentIntent(paymentIntentId: string): Promise<Cap
       paymentIntentId,
       code,
     })
+    if (HOLD_EXPIRED_CODES.includes(code)) return 'hold_expired'
     return code === 'payment_intent_unexpected_state'
       ? resultFromCurrentStatus(stripe, paymentIntentId)
       : 'failed'

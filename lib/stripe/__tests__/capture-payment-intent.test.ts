@@ -69,6 +69,16 @@ describe('capturePaymentIntent', () => {
     expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe('failed')
   })
 
+  it.each(['charge_expired_for_capture', 'capture_charge_authorization_expired'])(
+    'returns hold_expired on %s, without retrieving the intent',
+    async (code) => {
+      m.mockCapture.mockRejectedValue(stripeError(code))
+
+      expect(await capturePaymentIntent(PAYMENT_INTENT_ID)).toBe('hold_expired')
+      expect(m.mockRetrieve).not.toHaveBeenCalled()
+    },
+  )
+
   it.each([
     ['another Stripe error', stripeError('api_key_expired')],
     ['a non-Stripe error', new Error('network down')],

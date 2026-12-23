@@ -152,6 +152,18 @@ describe('PATCH /api/bookings/[id] — cancel action (Task 4.4.1)', () => {
     expect(m.mockNotifyBookingCancelled).not.toHaveBeenCalled()
   })
 
+  it('returns 404 NOT_FOUND when the booking id is not a UUID (22P02)', async () => {
+    mockAuthUser({ id: 'buyer-1' })
+    setRpcResult(null, { code: '22P02', message: 'invalid input syntax for type uuid' })
+
+    const response = await callPATCH({ action: 'cancel' })
+    const body = await response.json()
+
+    expect(response.status).toBe(404)
+    expect(body.error).toEqual({ code: 'NOT_FOUND', message: 'Booking not found.' })
+    expect(m.mockNotifyBookingCancelled).not.toHaveBeenCalled()
+  })
+
   it('returns 403 FORBIDDEN for a caller who is neither buyer nor seller (BKC03)', async () => {
     mockAuthUser({ id: 'stranger-3' })
     setRpcResult(null, { code: 'BKC03', message: 'not_authorized' })

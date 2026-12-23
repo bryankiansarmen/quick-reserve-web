@@ -142,6 +142,7 @@ describe('PATCH /api/bookings/[id] — accept charges the buyer', () => {
   it.each([
     ['BKC01', 401, 'UNAUTHENTICATED'],
     ['BKC02', 404, 'NOT_FOUND'],
+    ['22P02', 404, 'NOT_FOUND'],
     ['BKC03', 403, 'FORBIDDEN'],
     ['BKC04', 400, 'INVALID_ACTION'],
     ['BKC06', 409, 'HOLD_EXPIRED'],

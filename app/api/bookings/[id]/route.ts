@@ -130,10 +130,14 @@ interface CancelBookingResult {
 const HOLD_EXPIRED_MESSAGE =
   "The card hold for this request has expired, so the booking can't be accepted."
 
-/** Custom SQLSTATEs raised by the booking functions. */
+/**
+ * SQLSTATEs the caller can act on: the booking functions' own BKC codes, and
+ * 22P02, which Postgres raises when the booking id is not a UUID.
+ */
 const DB_ERRORS: Record<string, { code: UpdateBookingErrorCode; status: number }> = {
   BKC01: { code: 'UNAUTHENTICATED', status: 401 },
   BKC02: { code: 'NOT_FOUND', status: 404 },
+  '22P02': { code: 'NOT_FOUND', status: 404 },
   BKC03: { code: 'FORBIDDEN', status: 403 },
   BKC04: { code: 'INVALID_ACTION', status: 400 },
   BKC05: { code: 'INVALID_ACTION', status: 400 },
@@ -148,6 +152,7 @@ const DB_ERROR_MESSAGES: Record<
   accept: {
     BKC01: 'You must be signed in to accept a booking.',
     BKC02: 'Booking not found.',
+    '22P02': 'Booking not found.',
     BKC03: 'Only the seller of this listing can accept or decline bookings.',
     BKC04: "This request can't be accepted. It may already be confirmed or cancelled.",
     BKC06: HOLD_EXPIRED_MESSAGE,
@@ -156,6 +161,7 @@ const DB_ERROR_MESSAGES: Record<
   decline: {
     BKC01: 'You must be signed in to decline a booking.',
     BKC02: 'Booking not found.',
+    '22P02': 'Booking not found.',
     BKC03: 'Only the seller of this listing can accept or decline bookings.',
     BKC04: "This request can't be declined. It may already be accepted or cancelled.",
     default: 'An error occurred while declining the booking. Please try again.',
@@ -163,6 +169,7 @@ const DB_ERROR_MESSAGES: Record<
   cancel: {
     BKC01: 'You must be signed in to cancel a booking.',
     BKC02: 'Booking not found.',
+    '22P02': 'Booking not found.',
     BKC03: 'Only the buyer or the listing owner can cancel this booking.',
     BKC04: 'This booking can no longer be cancelled.',
     BKC05: 'This booking can no longer be cancelled because the slot has already started.',
