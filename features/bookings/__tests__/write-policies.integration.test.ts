@@ -86,6 +86,22 @@ describe('bookings INSERT by a buyer', () => {
     expect(error?.code).toBe('42501')
   })
 
+  it('buyer cannot book a slot that has already started', async () => {
+    const { sellerClient, buyerClient, booking } = await marketplace()
+    // Ends in the past too, so that it does not overlap the default slot.
+    const startedSlot = await createSlot(
+      sellerClient,
+      booking.listing_id,
+      new Date(Date.now() - 2 * 60 * 60 * 1000),
+    )
+
+    const { error } = await buyerClient
+      .from('bookings')
+      .insert({ ...booking, slot_id: startedSlot.id })
+
+    expect(error?.code).toBe('42501')
+  })
+
   it('buyer can insert a pending booking at the listed price', async () => {
     const { buyerClient, booking } = await marketplace()
 
@@ -149,6 +165,35 @@ describe('bookings UPDATE by the listing seller', () => {
 
       expect(error).toBeNull()
       expect(data?.status).toBe(status)
+    },
+  )
+})
+
+describe('bookings.confirmed_at', () => {
+  const confirmed_at = new Date().toISOString()
+
+  it('buyer cannot insert a booking with confirmed_at', async () => {
+    const { buyerClient, booking } = await marketplace()
+
+    const { error } = await buyerClient
+      .from('bookings')
+      .insert({ ...booking, confirmed_at })
+
+    expect(error?.code).toBe('42501')
+  })
+
+  it.each(['buyerClient', 'sellerClient'] as const)(
+    '%s cannot update confirmed_at',
+    async (role) => {
+      const { booking, ...clients } = await marketplace()
+      const { id } = await seedBooking(booking)
+
+      const { error } = await clients[role]
+        .from('bookings')
+        .update({ confirmed_at })
+        .eq('id', id)
+
+      expect(error?.code).toBe('42501')
     },
   )
 })

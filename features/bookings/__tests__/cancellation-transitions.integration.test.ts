@@ -230,10 +230,13 @@ describeIntegration('cancel_booking state transitions', () => {
 
     const listing = await createListing(sellerClient, seller.id)
     const slot = await createSlot(sellerClient, listing.id, -60 * 60 * 1000)
+    // Not pending: run_booking_lifecycle() cancels pending requests whose slot
+    // has started, and it can run at any moment.
     const booking = await seedBooking({
       listing_id: listing.id,
       buyer_id: buyer.id,
       slot_id: slot.id,
+      status: 'confirmed',
     })
 
     const { error } = await buyerClient.rpc('cancel_booking', {
