@@ -2,8 +2,9 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { searchListings } from '@/features/listings/queries'
 import { searchQuerySchema } from '@/features/listings/validation'
-import type { PaginatedListingsResponse } from '@/features/listings/types'
+import type { ListingSearchParams, PaginatedListingsResponse } from '@/features/listings/types'
 import { SearchPageClient } from '@/features/search/components/SearchPageClient'
+import { SEARCH_DEFAULTS } from '@/lib/constants/listings'
 import { JsonLd } from '@/components/seo/JsonLd'
 
 export const dynamic = 'force-dynamic'
@@ -66,9 +67,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     console.warn('[SearchPage] Invalid query params:', parseResult.error)
   }
 
-  const filters = parseResult.success
+  const filters: ListingSearchParams = parseResult.success
     ? parseResult.data
-    : { sort: 'newest' as const, page: 1 }
+    : SEARCH_DEFAULTS
 
   let results: PaginatedListingsResponse
   let failed = false
@@ -79,7 +80,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     failed = true
     results = {
       data: [],
-      pagination: { page: 1, pageSize: 20, total: 0 },
+      pagination: { page: SEARCH_DEFAULTS.page, pageSize: SEARCH_DEFAULTS.pageSize, total: 0 },
     }
   }
 

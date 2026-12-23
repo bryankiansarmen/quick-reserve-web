@@ -186,6 +186,7 @@ describe('SearchFilters', () => {
     expect(mockOnFilterChange).toHaveBeenCalledWith({
       sort: 'newest',
       page: 1,
+      pageSize: 20,
     })
   })
 

@@ -6,6 +6,7 @@ import { SearchFilters } from './SearchFilters'
 import { Button } from '@/components/ui/Button'
 import { ListingsGrid } from './ListingsGrid'
 import { toSearchQuery } from '../filters'
+import { SEARCH_DEFAULTS } from '@/lib/constants/listings'
 import type { PaginatedListingsResponse, ListingSearchParams } from '@/features/listings/types'
 
 interface SearchPageClientProps {
@@ -15,8 +16,6 @@ interface SearchPageClientProps {
   /** The search itself failed, so `results` says nothing about what exists. */
   failed: boolean
 }
-
-const NO_FILTERS: ListingSearchParams = { sort: 'newest', page: 1 }
 
 /**
  * The URL is the only source of truth: every change is a navigation, and the
@@ -28,7 +27,10 @@ export function SearchPageClient({ results, filters, failed }: SearchPageClientP
   const resultsRef = useRef<HTMLElement>(null)
 
   // SearchFilters owns what is being typed. A new key remounts it with `initial`.
-  const [form, setForm] = useState({ key: 0, initial: filters })
+  const [form, setForm] = useState<{ key: number; initial: ListingSearchParams }>({
+    key: 0,
+    initial: filters,
+  })
 
   // The query this component last navigated to. Once nothing is pending, any
   // other query came from outside (Back, Forward, a link), so the inputs must
@@ -62,9 +64,9 @@ export function SearchPageClient({ results, filters, failed }: SearchPageClientP
   }
 
   const handleReset = () => {
-    setForm({ key: form.key + 1, initial: NO_FILTERS })
+    setForm({ key: form.key + 1, initial: SEARCH_DEFAULTS })
     resultsRef.current?.focus()
-    navigate(NO_FILTERS)
+    navigate(SEARCH_DEFAULTS)
   }
 
   return (

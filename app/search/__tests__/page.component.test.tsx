@@ -50,7 +50,7 @@ describe('SearchPage', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     search.mockResolvedValue(empty)
     await renderPage({ location: 'LA', sort: 'nope' })
-    expect(search).toHaveBeenCalledWith({ sort: 'newest', page: 1 })
+    expect(search).toHaveBeenCalledWith({ sort: 'newest', page: 1, pageSize: 20 })
     expect(screen.getByLabelText('Location')).toHaveValue('')
   })
 })

@@ -1,18 +1,20 @@
+import { SEARCH_DEFAULTS } from '@/lib/constants/listings'
 import type { ListingSearchParams } from '@/features/listings/types'
 
 /** Values the server fills in when the URL leaves them out. */
-const DEFAULTS: ListingSearchParams = { sort: 'newest', page: 1, pageSize: 20 }
+const DEFAULTS: ListingSearchParams = SEARCH_DEFAULTS
 
-const KEYS = [
-  'category',
-  'location',
-  'minPrice',
-  'maxPrice',
-  'date',
-  'sort',
-  'page',
-  'pageSize',
-] as const satisfies readonly (keyof ListingSearchParams)[]
+/** Every search parameter, in URL order. Leaving one out is a type error. */
+const KEYS = Object.keys({
+  category: true,
+  location: true,
+  minPrice: true,
+  maxPrice: true,
+  date: true,
+  sort: true,
+  page: true,
+  pageSize: true,
+} satisfies Record<keyof ListingSearchParams, true>) as (keyof ListingSearchParams)[]
 
 /**
  * The query string for a set of filters, without a leading "?".

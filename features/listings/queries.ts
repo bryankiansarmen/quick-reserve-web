@@ -2,7 +2,7 @@ import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import type { Tables } from '@/lib/supabase/database.types'
 import { narrowForDisplay } from '@/lib/supabase/narrow'
-import { BOOKING_MODES } from '@/lib/constants/listings'
+import { BOOKING_MODES, SEARCH_DEFAULTS } from '@/lib/constants/listings'
 import {
   LISTING_STATUSES,
   type ListingSearchParams,
@@ -67,9 +67,9 @@ export async function searchListings(
     minPrice,
     maxPrice,
     date,
-    page = 1,
-    pageSize = 20,
-    sort = 'newest',
+    page = SEARCH_DEFAULTS.page,
+    pageSize = SEARCH_DEFAULTS.pageSize,
+    sort = SEARCH_DEFAULTS.sort,
   } = params
 
   // Base query: published listings only, with exact count. With a date, an

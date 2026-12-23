@@ -1,4 +1,4 @@
-import type { BOOKING_MODES } from '@/lib/constants/listings'
+import type { BOOKING_MODES, ListingSort } from '@/lib/constants/listings'
 
 // Core domain types for listings and slots
 
@@ -36,7 +36,7 @@ export interface ListingSearchParams {
   date?: string // ISO date (YYYY-MM-DD)
   page?: number
   pageSize?: number
-  sort?: 'price_asc' | 'price_desc' | 'rating_desc' | 'newest'
+  sort?: ListingSort
 }
 
 export interface ListingSearchResult {

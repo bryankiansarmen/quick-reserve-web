@@ -6,7 +6,13 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { CATEGORY_OPTIONS } from '@/lib/constants/categories'
 import { dollarsToCents } from '@/lib/utils/currency'
-import { LISTING_CATEGORIES, type ListingCategory } from '@/lib/constants/listings'
+import {
+  LISTING_CATEGORIES,
+  LISTING_SORTS,
+  SEARCH_DEFAULTS,
+  type ListingCategory,
+  type ListingSort,
+} from '@/lib/constants/listings'
 import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
 import type { ListingSearchParams } from '@/features/listings/types'
 
@@ -24,7 +30,13 @@ interface FilterValues {
   sort: string
 }
 
-const SORTS = ['price_asc', 'price_desc', 'rating_desc', 'newest']
+/** In menu order. */
+const SORT_LABELS: Record<ListingSort, string> = {
+  newest: 'Newest',
+  price_asc: 'Price: Low to High',
+  price_desc: 'Price: High to Low',
+  rating_desc: 'Highest Rated',
+}
 
 function isCents(value: number | null | undefined): value is number {
   return value !== null && value !== undefined && Number.isSafeInteger(value) && value >= 0
@@ -35,7 +47,7 @@ function isCents(value: number | null | undefined): value is number {
  * would refuse them. Mirrors searchQuerySchema without shipping Zod to the
  * browser; the server still validates with the full schema.
  */
-function buildFilters(v: FilterValues): ListingSearchParams | null {
+export function buildFilters(v: FilterValues): ListingSearchParams | null {
   const minPriceCents = v.minPrice ? dollarsToCents(v.minPrice) : undefined
   const maxPriceCents = v.maxPrice ? dollarsToCents(v.maxPrice) : undefined
 
@@ -51,7 +63,7 @@ function buildFilters(v: FilterValues): ListingSearchParams | null {
     return null
   }
   if (v.category && !(LISTING_CATEGORIES as readonly string[]).includes(v.category)) return null
-  if (!SORTS.includes(v.sort)) return null
+  if (!(LISTING_SORTS as readonly string[]).includes(v.sort)) return null
   if (v.date && (!isRealCalendarDate(v.date) || isPastUtcDay(v.date))) return null
 
   return {
@@ -60,9 +72,8 @@ function buildFilters(v: FilterValues): ListingSearchParams | null {
     ...(minPriceCents != null && { minPrice: minPriceCents }),
     ...(maxPriceCents != null && { maxPrice: maxPriceCents }),
     ...(v.date && { date: v.date }),
-    page: 1,
-    pageSize: 20,
-    sort: v.sort as ListingSearchParams['sort'],
+    ...SEARCH_DEFAULTS,
+    sort: v.sort as ListingSort,
   }
 }
 
@@ -79,7 +90,7 @@ export function SearchFilters({
     initialFilters.maxPrice !== undefined ? (initialFilters.maxPrice / 100).toString() : ''
   )
   const [date, setDate] = useState(initialFilters.date || '')
-  const [sort, setSort] = useState(initialFilters.sort || 'newest')
+  const [sort, setSort] = useState<ListingSort>(initialFilters.sort || SEARCH_DEFAULTS.sort)
   const [open, setOpen] = useState(false)
 
   const activeCount = [category, location, minPrice, maxPrice, date].filter(Boolean).length
@@ -112,12 +123,18 @@ export function SearchFilters({
     setMinPrice('')
     setMaxPrice('')
     setDate('')
-    setSort('newest')
-    const data = { sort: 'newest' as const, page: 1 }
+    setSort(SEARCH_DEFAULTS.sort)
     lastEmitted.current = JSON.stringify(
-      buildFilters({ category: '', location: '', minPrice: '', maxPrice: '', date: '', sort: 'newest' })
+      buildFilters({
+        category: '',
+        location: '',
+        minPrice: '',
+        maxPrice: '',
+        date: '',
+        sort: SEARCH_DEFAULTS.sort,
+      })
     )
-    onFilterChange(data)
+    onFilterChange(SEARCH_DEFAULTS)
   }, [onFilterChange])
 
   const minDate = new Date().toISOString().split('T')[0]
@@ -212,12 +229,13 @@ export function SearchFilters({
       <Field id="sort" label="Sort By">
         <Select
           value={sort}
-          onChange={(e) => setSort(e.target.value as typeof sort)}
+          onChange={(e) => setSort(e.target.value as ListingSort)}
         >
-          <option value="newest">Newest</option>
-          <option value="price_asc">Price: Low to High</option>
-          <option value="price_desc">Price: High to Low</option>
-          <option value="rating_desc">Highest Rated</option>
+          {Object.entries(SORT_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </Select>
       </Field>
       </div>

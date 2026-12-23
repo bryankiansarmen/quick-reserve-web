@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { LISTING_CATEGORIES, BOOKING_MODES } from '@/lib/constants/listings'
+import {
+  LISTING_CATEGORIES,
+  BOOKING_MODES,
+  LISTING_SORTS,
+  SEARCH_DEFAULTS,
+} from '@/lib/constants/listings'
 import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
 
 /**
@@ -122,9 +127,9 @@ export const searchQuerySchema = z.object({
     .refine(isRealCalendarDate, { message: 'Date must be in YYYY-MM-DD format' })
     .refine((dateStr) => !isPastUtcDay(dateStr), { message: 'Date cannot be in the past' })
     .optional(),
-  page: z.coerce.number().int('Page must be an integer').positive('Page must be at least 1').default(1),
-  pageSize: z.coerce.number().int('Page size must be an integer').positive('Page size must be at least 1').max(50, 'Page size cannot exceed 50').default(20),
-  sort: z.enum(['price_asc', 'price_desc', 'rating_desc', 'newest']).default('newest'),
+  page: z.coerce.number().int('Page must be an integer').positive('Page must be at least 1').default(SEARCH_DEFAULTS.page),
+  pageSize: z.coerce.number().int('Page size must be an integer').positive('Page size must be at least 1').max(50, 'Page size cannot exceed 50').default(SEARCH_DEFAULTS.pageSize),
+  sort: z.enum(LISTING_SORTS).default(SEARCH_DEFAULTS.sort),
 })
 .refine(
   (data) => {
