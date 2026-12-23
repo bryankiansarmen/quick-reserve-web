@@ -93,6 +93,11 @@ export function SellerBookingCard({ booking }: SellerBookingCardProps) {
             <span className="text-lg font-semibold text-fg">
               {formatPrice(booking.amount_cents)}
             </span>
+            {booking.payment_incomplete && (
+              <p className="text-sm text-fg-muted">
+                You accepted this request, but the payment wasn&apos;t completed in time.
+              </p>
+            )}
             {requestState === 'awaiting_payment' && (
               <p className="text-sm text-fg-muted">Waiting for the buyer&apos;s card</p>
             )}
@@ -112,6 +117,7 @@ export function SellerBookingCard({ booking }: SellerBookingCardProps) {
                 <AcceptDeclineActions
                   bookingId={booking.id}
                   confirming={requestState === 'confirming'}
+                  canRetry={booking.can_retry_payment}
                 />
               </div>
             )}

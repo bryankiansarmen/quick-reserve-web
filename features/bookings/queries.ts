@@ -89,6 +89,10 @@ export async function createPendingBooking(
  * buyer's checkout: such a booking resolves to null (clean 404 rather than a
  * leak of the payment details).
  *
+ * The listing and slot resolve even when the listing is no longer published
+ * (the "buyers read booked listings" and "buyers read booked slots" policies),
+ * so the result carries the listing's status for the pages to act on.
+ *
  * The result is denormalized into a flat CheckoutBooking shape for the
  * checkout page (order summary + payment intent binding).
  */
@@ -122,6 +126,7 @@ export async function getCheckoutBooking(
         title,
         images,
         booking_mode,
+        status,
         seller:profiles(
           full_name
         )
@@ -161,6 +166,7 @@ export async function getCheckoutBooking(
         ? listing.images[0]
         : null,
       booking_mode: listing.booking_mode,
+      status: listing.status,
     },
     slot: {
       id: slot.id,
@@ -308,6 +314,25 @@ function sellerRequestState(row: {
 }
 
 /**
+ * True when the host accepted a request that then expired without ever being
+ * confirmed: its payment was not completed. Derived here so the cancel reason
+ * itself never reaches the client.
+ */
+function isPaymentIncomplete(row: {
+  status: string
+  accepted_at: string | null
+  confirmed_at: string | null
+  cancel_reason: string | null
+}): boolean {
+  return (
+    row.status === 'cancelled' &&
+    row.cancel_reason === 'expired' &&
+    row.accepted_at !== null &&
+    row.confirmed_at === null
+  )
+}
+
+/**
  * Fetch every booking across the authenticated seller's listings.
  *
  * RLS also lets a buyer read their own bookings, so a user who is both
@@ -339,6 +364,8 @@ export async function getSellerBookings(
       authorized_at,
       respond_by,
       accepted_at,
+      confirmed_at,
+      cancel_reason,
       slot:availability_slots(
         start_time,
         end_time
@@ -382,7 +409,9 @@ export async function getSellerBookings(
       amount_cents: row.amount_cents,
       created_at: row.created_at,
       request_state: sellerRequestState(row),
+      payment_incomplete: isPaymentIncomplete(row),
       respond_by: row.respond_by,
+      can_retry_payment: new Date(slot.start_time) >= now,
       can_cancel: new Date(slot.start_time) >= now && row.status !== 'cancelled' && row.status !== 'completed',
       listing: {
         id: listing.id,

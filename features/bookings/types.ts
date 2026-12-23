@@ -53,6 +53,8 @@ export interface CheckoutBooking {
     title: string
     image: string | null
     booking_mode: 'instant' | 'request'
+    /** A buyer can read the listing of their booking even once it is unpublished. */
+    status: 'draft' | 'published' | 'archived'
   }
   slot: {
     id: string
@@ -104,8 +106,12 @@ export interface SellerBookingListItem {
   amount_cents: number
   created_at: string
   request_state: SellerRequestState | null
+  /** The host accepted this request, but its payment was not completed. */
+  payment_incomplete: boolean
   respond_by: string | null
   can_cancel: boolean
+  /** The slot has not started, so retrying the charge after acceptance can still succeed. */
+  can_retry_payment: boolean
   listing: {
     id: string
     title: string

@@ -173,7 +173,8 @@ export async function searchListings(
  *
  * Access control:
  * - Published listings: visible to anyone
- * - Draft/archived listings: visible only to the owner
+ * - Draft/archived listings: visible only to the owner (enforced here, not by
+ *   RLS alone)
  *
  * Returns null if:
  * - Listing not found
@@ -202,7 +203,8 @@ export async function getListingDetail(
     .single()
 
   if (listingError || !listing) {
-    // RLS policy denials (PGRST116 = not found) are expected for access control
+    // Not found (PGRST116) is expected: the listing doesn't exist or isn't readable
+    // by this user. Whether a visible listing may be shown is decided below.
     // Only log actual errors (unexpected codes)
     if (listingError && listingError.code !== 'PGRST116') {
       console.error('[getListingDetail] Unexpected error fetching listing:', {
@@ -226,7 +228,9 @@ export async function getListingDetail(
     return null
   }
 
-  // Access control: non-owners cannot view unpublished listings
+  // Access control: non-owners cannot view unpublished listings. This check is
+  // required: RLS also lets a buyer read the unpublished listing of their own
+  // booking, which must not be shown as a public page.
   if (listing.status !== 'published' && sellerData.id !== userId) {
     return null
   }

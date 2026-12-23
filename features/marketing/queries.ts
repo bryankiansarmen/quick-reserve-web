@@ -39,8 +39,9 @@ export async function getFeaturedListings(limit = 8): Promise<ListingSearchResul
 
 /**
  * Fetch the count of published listings per category for the homepage
- * "Browse by Category" section. Only published listings count — drafts and
- * archived listings are invisible to anonymous visitors via RLS anyway.
+ * "Browse by Category" section. Only published listings count: the status
+ * filter is what excludes drafts and archived listings, since a signed-in buyer
+ * can also read the unpublished listings they booked.
  */
 export async function getCategoryCounts(): Promise<Record<string, number>> {
   const supabase = await createClient()

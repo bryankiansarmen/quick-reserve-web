@@ -133,9 +133,11 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
             <Button asChild variant="secondary" size="lg" fullWidth href="/search">
               Browse More Spaces
             </Button>
-            <Button asChild variant="ghost" size="lg" fullWidth href={`/listings/${checkout.listing.id}`}>
-              Back to Listing
-            </Button>
+            {checkout.listing.status === 'published' && (
+              <Button asChild variant="ghost" size="lg" fullWidth href={`/listings/${checkout.listing.id}`}>
+                Back to Listing
+              </Button>
+            )}
           </div>
         </div>
       </div>

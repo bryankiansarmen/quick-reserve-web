@@ -9,6 +9,8 @@ interface AcceptDeclineActionsProps {
   bookingId: string
   /** The host already accepted and the charge is pending: offer only a retry. */
   confirming?: boolean
+  /** While confirming, whether "Try again" is still offered (not once the slot has started). */
+  canRetry?: boolean
 }
 
 /**
@@ -22,7 +24,11 @@ interface AcceptDeclineActionsProps {
  * refreshed after an error too, since a failed accept can leave the booking
  * confirming; the error message stays visible.
  */
-export function AcceptDeclineActions({ bookingId, confirming = false }: AcceptDeclineActionsProps) {
+export function AcceptDeclineActions({
+  bookingId,
+  confirming = false,
+  canRetry = true,
+}: AcceptDeclineActionsProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -61,15 +67,17 @@ export function AcceptDeclineActions({ bookingId, confirming = false }: AcceptDe
   return (
     <div className="flex flex-col items-end gap-1.5">
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => handleAction('accept')}
-          disabled={isPending}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 transition-colors"
-          aria-busy={isPending}
-        >
-          {confirming ? 'Try again' : 'Accept'}
-        </button>
+        {(!confirming || canRetry) && (
+          <button
+            type="button"
+            onClick={() => handleAction('accept')}
+            disabled={isPending}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 transition-colors"
+            aria-busy={isPending}
+          >
+            {confirming ? 'Try again' : 'Accept'}
+          </button>
+        )}
         {!confirming && (
           <button
             type="button"

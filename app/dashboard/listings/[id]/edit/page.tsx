@@ -25,7 +25,8 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
     redirect('/login')
   }
 
-  // Fetch listing — RLS ensures only the seller_id=user can see their own draft/archived
+  // Fetch listing. RLS also shows a buyer the unpublished listing of their own
+  // booking, so the owner check below is what keeps everyone else out.
   const { data: listing, error } = await supabase
     .from('listings')
     .select('id, title, description, category, price_cents, location, booking_mode, status, seller_id, images')
@@ -36,8 +37,8 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
     notFound()
   }
 
-  // Extra safety: if somehow a published listing was visible to another user,
-  // ensure the current user is the actual owner before rendering the edit form.
+  // A published listing, or a buyer's booked one, is visible to non-owners:
+  // only the owner may see the edit form.
   if (listing.seller_id !== user.id) {
     notFound()
   }

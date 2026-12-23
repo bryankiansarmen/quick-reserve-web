@@ -169,6 +169,7 @@ describe('PATCH /api/bookings/[id] — accept charges the buyer', () => {
     ['22P02', 404, 'NOT_FOUND'],
     ['BKC03', 403, 'FORBIDDEN'],
     ['BKC04', 400, 'INVALID_ACTION'],
+    ['BKC05', 400, 'INVALID_ACTION'],
     ['BKC06', 409, 'HOLD_EXPIRED'],
     ['08006', 500, 'INTERNAL_ERROR'],
   ])('maps the database error %s to %i %s and never charges', async (dbCode, status, code) => {
@@ -185,6 +186,18 @@ describe('PATCH /api/bookings/[id] — accept charges the buyer', () => {
     m.mockRpc.mockResolvedValue({ data: null, error: { code: 'BKC06', message: 'closed' } })
 
     expect((await (await accept()).json()).error).toEqual(HOLD_EXPIRED)
+  })
+
+  it('explains that the slot has started, without saying anything about the charge', async () => {
+    m.mockRpc.mockResolvedValue({ data: null, error: { code: 'BKC05', message: 'started' } })
+
+    const response = await accept()
+
+    expect((await response.json()).error.message).toBe(
+      'This slot has already started, so the request can no longer be accepted.',
+    )
+    expect(m.mockCapture).not.toHaveBeenCalled()
+    expect(m.mockRetrieve).not.toHaveBeenCalled()
   })
 
   it('tells a host who accepts twice that the booking may already be confirmed', async () => {

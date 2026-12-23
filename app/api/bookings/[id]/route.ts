@@ -19,7 +19,8 @@ import type {
  *
  * `accept` (the listing's seller, on a request with a card hold) charges the
  * card. The booking stays `pending` until the webhook service sees the payment
- * and confirms it. Accepting again while it is pending retries the charge.
+ * and confirms it. Accepting again while it is pending retries the charge,
+ * until the slot starts.
  *
  * `decline` (same caller and state) cancels the booking and releases the hold.
  *
@@ -157,6 +158,7 @@ const DB_ERROR_MESSAGES: Record<
     '22P02': 'Booking not found.',
     BKC03: 'Only the seller of this listing can accept or decline bookings.',
     BKC04: "This request can't be accepted. It may already be confirmed or cancelled.",
+    BKC05: 'This slot has already started, so the request can no longer be accepted.',
     BKC06: HOLD_EXPIRED_MESSAGE,
     default: 'An error occurred while accepting the booking. Please try again.',
   },
