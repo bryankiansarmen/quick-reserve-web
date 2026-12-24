@@ -6,12 +6,15 @@ import { CircleAlert, Clock, Zap } from 'lucide-react'
 import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { Button } from '@/components/ui/Button'
 import { formatPrice } from '@/lib/utils/currency'
+import { formatSlotSummary } from '@/lib/utils/time'
 import type { AvailabilitySlot } from '../types'
 
 interface BookingSectionProps {
   listingId: string
   bookingMode: 'instant' | 'request'
   slots: AvailabilitySlot[]
+  /** The listing's zone, which all times are shown in. */
+  timeZone: string
   isAuthenticated: boolean
   priceCents: number
   /** Server-rendered content (gallery, description) placed above the picker in the left columns. */
@@ -45,6 +48,7 @@ export function BookingSection({
   listingId,
   bookingMode,
   slots,
+  timeZone,
   isAuthenticated,
   priceCents,
   main,
@@ -59,6 +63,9 @@ export function BookingSection({
   const isInstant = bookingMode === 'instant'
   const ctaLabel = isInstant ? 'Book Now' : 'Request to Book'
   const price = formatPrice(priceCents)
+  const selectedSummary =
+    selectedSlot &&
+    formatSlotSummary(selectedSlot.start_time, selectedSlot.end_time, timeZone)
 
   async function handleBook() {
     if (!selectedSlotId) {
@@ -140,6 +147,7 @@ export function BookingSection({
         <section className={main ? 'border-t border-default pt-8' : undefined}>
           <AvailabilityCalendar
             slots={slots}
+            timeZone={timeZone}
             selectedSlotId={selectedSlotId}
             onSlotSelect={id => {
               setSelectedSlotId(id)
@@ -167,9 +175,9 @@ export function BookingSection({
             </div>
 
             <p className="text-sm text-fg-muted" aria-live="polite">
-              {selectedSlot ? (
+              {selectedSummary ? (
                 <span className="font-medium text-fg">
-                  Selected: {formatSlotSummary(selectedSlot)}
+                  Selected: {selectedSummary}
                 </span>
               ) : hasAvailableSlots ? (
                 'Select a time slot to continue.'
@@ -223,11 +231,7 @@ export function BookingSection({
               </p>
             ) : (
               <p className="line-clamp-2 text-sm text-fg-muted">
-                {selectedSlot
-                  ? formatSlotSummary(selectedSlot)
-                  : hasAvailableSlots
-                    ? 'Select a time'
-                    : EMPTY_COPY}
+                {selectedSummary ?? (hasAvailableSlots ? 'Select a time' : EMPTY_COPY)}
               </p>
             )}
           </div>
@@ -250,23 +254,4 @@ function BookingModeBadge({ isInstant }: { isInstant: boolean }) {
       {isInstant ? 'Instant Book' : 'Request to Book'}
     </span>
   )
-}
-
-function formatSlotSummary(slot: AvailabilitySlot): string {
-  const start = new Date(slot.start_time)
-  const end = new Date(slot.end_time)
-  const date = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(start)
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(start)
-  const endTime = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(end)
-  return `${date} · ${time} – ${endTime}`
 }

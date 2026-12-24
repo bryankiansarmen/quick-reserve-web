@@ -74,7 +74,9 @@ export default async function SuccessPage({ params }: SuccessPageProps) {
     if (hold === 'missing') {
       redirect(`/checkout/${bookingId}`)
     }
-    return <PendingRequest booking={booking} hold={hold} />
+    return (
+      <PendingRequest booking={booking} timeZone={checkout.listing.time_zone} hold={hold} />
+    )
   }
 
   if (booking.status === 'pending') {
@@ -177,9 +179,11 @@ async function findUnrecordedHold(
 /** A pending request-to-book booking: the card is charged only once the host accepts. */
 function PendingRequest({
   booking,
+  timeZone,
   hold,
 }: {
   booking: CheckoutBooking['booking']
+  timeZone: string
   hold: 'recorded' | 'unrecorded' | 'unknown'
 }) {
   const poller = <BookingStatusPoller bookingId={booking.id} />
@@ -219,7 +223,7 @@ function PendingRequest({
   return (
     <PendingCard
       title="Request sent"
-      body={`Your card has a hold for ${formatPrice(booking.amount_cents)}. You'll be charged only if the host accepts by ${formatDateTime(booking.respond_by)}.`}
+      body={`Your card has a hold for ${formatPrice(booking.amount_cents)}. You'll be charged only if the host accepts by ${formatDateTime(booking.respond_by, timeZone)}.`}
       bookingId={booking.id}
     >
       <div className="space-y-3">

@@ -201,7 +201,7 @@ export const getListingDetail = cache(async function getListingDetail(
     .select(
       `
       id, title, description, category, price_cents, location, lat, lng,
-      images, booking_mode, status, created_at,
+      images, booking_mode, status, created_at, time_zone,
       seller_id,
       profiles!seller_id(id, full_name, avatar_url, bio)
     `,
@@ -296,6 +296,7 @@ export const getListingDetail = cache(async function getListingDetail(
     category: listing.category,
     price_cents: listing.price_cents,
     location: listing.location,
+    time_zone: listing.time_zone,
     lat: listing.lat,
     lng: listing.lng,
     images: listing.images || [],

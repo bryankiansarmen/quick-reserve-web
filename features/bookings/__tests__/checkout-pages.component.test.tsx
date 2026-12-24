@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import CheckoutPage from '@/app/checkout/[bookingId]/page'
 import SuccessPage from '@/app/checkout/[bookingId]/success/page'
-import { formatDateTime } from '@/lib/utils/time'
 import type { CheckoutBooking } from '../types'
 
 const m = vi.hoisted(() => ({
@@ -71,7 +70,14 @@ function mockCheckout(
       cancel_reason: null,
       ...booking,
     },
-    listing: { id: 'listing-1', title: 'Court', image: null, booking_mode, status: listingStatus },
+    listing: {
+      id: 'listing-1',
+      title: 'Court',
+      image: null,
+      booking_mode,
+      status: listingStatus,
+      time_zone: 'Asia/Manila',
+    },
     slot: { id: 'slot-1', start_time: '2099-01-01T10:00:00Z', end_time: '2099-01-01T12:00:00Z' },
     seller: { full_name: 'Sam Seller' },
   }
@@ -166,6 +172,16 @@ describe('checkout page once a card is held', () => {
   )
 })
 
+describe('checkout page order summary', () => {
+  it('shows the slot in venue time', async () => {
+    mockCheckout({})
+    render(await openCheckout())
+
+    expect(screen.getByText('Thursday, January 1')).toBeInTheDocument()
+    expect(screen.getByText('6:00 PM - 8:00 PM GMT+8')).toBeInTheDocument()
+  })
+})
+
 describe('success page for a pending instant booking', () => {
   it('shows the payment as received and polls, without asking Stripe', async () => {
     mockCheckout({})
@@ -198,7 +214,7 @@ describe('success page for a pending request', () => {
     expect(screen.getByRole('heading', { name: 'Request sent' })).toBeInTheDocument()
     expect(
       screen.getByText(
-        `Your card has a hold for $50.00. You'll be charged only if the host accepts by ${formatDateTime(RESPOND_BY)}.`,
+        `Your card has a hold for $50.00. You'll be charged only if the host accepts by Thursday, January 1 at 4:00 PM GMT+8.`,
       ),
     ).toBeInTheDocument()
     expect(poller()).not.toBeInTheDocument()

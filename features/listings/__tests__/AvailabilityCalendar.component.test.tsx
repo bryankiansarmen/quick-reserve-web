@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderToString } from 'react-dom/server'
 import { AvailabilityCalendar } from '../components/AvailabilityCalendar'
 import type { AvailabilitySlot } from '../types'
 
@@ -22,14 +23,14 @@ describe('AvailabilityCalendar Component', () => {
 
   it('slot chips use a theme-aware focus ring offset (no white halo in dark mode)', () => {
     const slots = [createSlot('2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z')]
-    render(<AvailabilityCalendar slots={slots} onSlotSelect={vi.fn()} selectedSlotId={null} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} onSlotSelect={vi.fn()} selectedSlotId={null} />)
     const chip = screen.getAllByRole('radio')[0]
     expect(chip.className).toContain('focus-visible:ring-primary-fg')
     expect(chip.className).toContain('focus-visible:ring-offset-page')
   })
 
   it('shows empty state when no slots', () => {
-    render(<AvailabilityCalendar slots={[]} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={[]} />)
 
     const emptyMessage = screen.getByText(
       /No upcoming availability for the next 30 days/i,
@@ -44,7 +45,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-29T09:00:00Z', '2026-07-29T10:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     // Should show two date headers
     const dateHeaders = screen.getAllByRole('heading', { level: 3 })
@@ -58,7 +59,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-29T09:00:00Z', '2026-07-29T10:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const dateHeaders = screen.getAllByRole('heading', { level: 3 })
     const dateTexts = dateHeaders.map(h => h.textContent)
@@ -73,7 +74,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T14:00:00Z', '2026-07-28T15:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     // Should contain time ranges
     const timeTexts = screen.getAllByText(/[\d]{1,2}:[\d]{2}/)
@@ -85,7 +86,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z', false),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const availableBadge = screen.getByText('Available')
     expect(availableBadge).toBeInTheDocument()
@@ -96,7 +97,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z', true),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const bookedBadge = screen.getByText('Booked')
     expect(bookedBadge).toBeInTheDocument()
@@ -108,7 +109,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T14:00:00Z', '2026-07-28T15:00:00Z', true),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const availableBadge = screen.getByText('Available')
     const bookedBadge = screen.getByText('Booked')
@@ -122,7 +123,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const heading = screen.getByRole('heading', { level: 2 })
     expect(heading).toHaveTextContent('Availability')
@@ -135,7 +136,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T14:00:00Z', '2026-07-28T15:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     // Should show all three time ranges
     const availableBadges = screen.getAllByText('Available')
@@ -147,7 +148,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     // Should contain day of week and full month name
     // July 28, 2026 is a Tuesday
@@ -162,7 +163,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T11:30:00Z', '2026-07-28T12:30:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     // All slots should be rendered
     const availableBadges = screen.getAllByText('Available')
@@ -176,7 +177,7 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T14:00:00Z', '2026-07-28T15:00:00Z', false),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const availableBadges = screen.getAllByText('Available')
     const bookedBadges = screen.getAllByText('Booked')
@@ -190,13 +191,62 @@ describe('AvailabilityCalendar Component', () => {
       createSlot('2026-07-28T09:00:00Z', '2026-07-28T10:00:00Z'),
     ]
 
-    render(<AvailabilityCalendar slots={slots} />)
+    render(<AvailabilityCalendar timeZone="Asia/Manila" slots={slots} />)
 
     const h2 = screen.getByRole('heading', { level: 2 })
     const h3 = screen.getByRole('heading', { level: 3 })
 
     expect(h2).toHaveTextContent('Availability')
     expect(h3).toBeInTheDocument()
+  })
+
+  describe('venue time', () => {
+    it('lists an early-morning slot under its date at the venue', () => {
+      render(
+        <AvailabilityCalendar
+          timeZone="Asia/Manila"
+          slots={[createSlot('2026-12-27T23:00:00Z', '2026-12-28T00:00:00Z')]}
+        />,
+      )
+
+      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Monday, December 28')
+      expect(screen.getByText('7:00 AM - 8:00 AM')).toBeInTheDocument()
+      expect(screen.getByText('Times are in Asia/Manila (GMT+8)')).toBeInTheDocument()
+    })
+
+    it('gives both offsets when the shown dates span a clock change', () => {
+      render(
+        <AvailabilityCalendar
+          timeZone="America/New_York"
+          slots={[
+            createSlot('2027-03-13T15:00:00Z', '2027-03-13T16:00:00Z'),
+            createSlot('2027-03-15T14:00:00Z', '2027-03-15T15:00:00Z'),
+          ]}
+        />,
+      )
+
+      expect(
+        screen.getByText('Times are in America/New_York (GMT-5 / GMT-4)'),
+      ).toBeInTheDocument()
+    })
+
+    it('labels the current offset when there are no slots', () => {
+      render(<AvailabilityCalendar timeZone="Asia/Manila" slots={[]} />)
+
+      expect(screen.getByText('Times are in Asia/Manila (GMT+8)')).toBeInTheDocument()
+    })
+
+    // The current time can differ between server and browser
+    it('leaves the current offset out of the server render', () => {
+      const container = document.createElement('div')
+
+      container.innerHTML = renderToString(
+        <AvailabilityCalendar timeZone="Asia/Manila" slots={[]} />,
+      )
+
+      expect(container.textContent).toContain('Times are in Asia/Manila')
+      expect(container.textContent).not.toContain('GMT')
+    })
   })
 
   describe('selectable mode', () => {
@@ -222,6 +272,7 @@ describe('AvailabilityCalendar Component', () => {
       const [selected, setSelected] = useState<string | null>(null)
       return (
         <AvailabilityCalendar
+          timeZone="Asia/Manila"
           slots={slots}
           selectedSlotId={selected}
           onSlotSelect={id => {

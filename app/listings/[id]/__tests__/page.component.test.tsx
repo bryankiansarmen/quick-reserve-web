@@ -28,6 +28,7 @@ const DRAFT: ListingDetail = {
   category: 'photography-studio',
   price_cents: 5000,
   location: 'Test City',
+  time_zone: 'Asia/Manila',
   lat: null,
   lng: null,
   images: [],

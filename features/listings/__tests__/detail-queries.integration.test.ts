@@ -33,7 +33,10 @@ describe('getListingDetail', () => {
     seller = await signUpUser('ld-seller')
     stranger = await signUpUser('ld-stranger')
 
-    draftId = (await createListing(seller.client, seller.user.id, { status: 'draft' })).id
+    draftId = (await createListing(seller.client, seller.user.id, {
+        status: 'draft',
+        time_zone: 'America/New_York',
+      })).id
 
     slotsListingId = (await createListing(seller.client, seller.user.id)).id
     const now = Date.now()
@@ -72,6 +75,7 @@ describe('getListingDetail', () => {
       expect(detail).toMatchObject({
         id: draftId,
         status: 'draft',
+        time_zone: 'America/New_York',
         avg_rating: 0,
         review_count: 0,
         seller: { id: seller.user.id },

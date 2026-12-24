@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
+import { formatZoneLabel } from '@/lib/utils/timezone'
 
 export const metadata = {
   title: 'Dashboard | Quick Reserve',
@@ -56,8 +57,17 @@ export default async function DashboardPage() {
                   {nextBooking.listing.title}
                 </p>
                 <p className="mt-1 text-sm text-fg-muted">
-                  {formatAvailabilityDate(nextBooking.slot.start_time)} ·{' '}
-                  {formatTimeRange(nextBooking.slot.start_time, nextBooking.slot.end_time)}
+                  {formatAvailabilityDate(
+                    nextBooking.slot.start_time,
+                    nextBooking.listing.time_zone,
+                  )}{' '}
+                  ·{' '}
+                  {formatTimeRange(
+                    nextBooking.slot.start_time,
+                    nextBooking.slot.end_time,
+                    nextBooking.listing.time_zone,
+                  )}{' '}
+                  {formatZoneLabel(nextBooking.listing.time_zone, nextBooking.slot.start_time)}
                 </p>
               </div>
               <StatusBadge status={nextBooking.status} />

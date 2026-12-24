@@ -89,7 +89,7 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
                 {slots.length} {slots.length === 1 ? 'slot' : 'slots'}
               </span>
             </div>
-            <SlotList slots={slots} listingId={id} />
+            <SlotList slots={slots} listingId={id} timeZone={listing.time_zone} />
           </div>
         </div>
       </div>

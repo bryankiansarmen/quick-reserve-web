@@ -148,6 +148,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
             listingId={listing.id}
             bookingMode={listing.booking_mode}
             slots={listing.available_slots}
+            timeZone={listing.time_zone}
             isAuthenticated={Boolean(user)}
             priceCents={listing.price_cents}
             main={

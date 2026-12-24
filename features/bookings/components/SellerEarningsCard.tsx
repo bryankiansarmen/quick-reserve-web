@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import { formatPrice } from '@/lib/utils/currency'
 import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
+import { formatZoneLabel } from '@/lib/utils/timezone'
 import { isAllowedImageSrc } from '@/lib/utils/image'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import type { SellerEarningsBooking } from '../types'
@@ -64,13 +65,14 @@ export function SellerEarningsCard({ booking }: SellerEarningsCardProps) {
             <div className="flex items-center gap-2">
               <dt className="sr-only">Date</dt>
               <dd className="font-medium text-fg">
-                {formatAvailabilityDate(slot.start_time)}
+                {formatAvailabilityDate(slot.start_time, listing.time_zone)}
               </dd>
             </div>
             <div className="flex items-center gap-2">
               <dt className="sr-only">Time</dt>
               <dd className="text-fg-muted">
-                {formatTimeRange(slot.start_time, slot.end_time)}
+                {formatTimeRange(slot.start_time, slot.end_time, listing.time_zone)}{' '}
+                {formatZoneLabel(listing.time_zone, slot.start_time)}
               </dd>
             </div>
             <div className="flex items-center gap-2">

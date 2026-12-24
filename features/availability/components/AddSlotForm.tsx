@@ -113,7 +113,8 @@ export function AddSlotForm({ listingId, timeZone }: AddSlotFormProps) {
                 <p className="mt-2 text-sm text-amber-700 dark:text-amber-300 font-medium">
                   Conflicts with: {formatSlotRange(
                     state.conflictingSlot.start_time,
-                    state.conflictingSlot.end_time
+                    state.conflictingSlot.end_time,
+                    timeZone
                   )}
                 </p>
               )}
