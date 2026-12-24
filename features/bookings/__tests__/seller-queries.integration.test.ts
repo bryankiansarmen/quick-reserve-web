@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { adminClient, seedBooking } from '@/tests/helpers/supabase'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
@@ -251,6 +252,42 @@ describe('getSellerBookings', () => {
     expect(byId.get(before.id)!.can_retry_payment).toBe(true)
     expect(byId.get(after.id)!.request_state).toBe('confirming')
     expect(byId.get(after.id)!.can_retry_payment).toBe(false)
+  })
+
+  it('flags an accepted request whose payment arrived after the slot ended', async () => {
+    const { client: sellerClient, user: seller } = await signUpUser('late-seller')
+    const { user: buyer } = await signUpUser('late-buyer')
+    createdUserIds.push(seller.id, buyer.id)
+
+    const listing = await createListing(sellerClient, seller.id)
+    const slot = await createSlot(sellerClient, listing.id, futureTime(1))
+    const paymentIntentId = `pi_test_${randomUUID()}`
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString()
+    const booking = await createBooking({
+      listing_id: listing.id,
+      buyer_id: buyer.id,
+      slot_id: slot.id,
+      stripe_payment_intent_id: paymentIntentId,
+      capture_method: 'manual',
+      authorized_at: minutesAgo(120),
+      respond_by: minutesAgo(40),
+      accepted_at: minutesAgo(45),
+    })
+
+    // The slot passes before the charge is recorded.
+    const admin = adminClient()
+    const { error: moveError } = await admin
+      .from('availability_slots')
+      .update({ start_time: minutesAgo(40), end_time: minutesAgo(10) })
+      .eq('id', slot.id)
+    if (moveError) throw new Error(moveError.message)
+    const { error } = await admin.rpc('confirm_booking', { p_payment_intent_id: paymentIntentId })
+    if (error) throw new Error(error.message)
+
+    const result = await getSellerBookings(sellerClient, seller.id)
+
+    const item = result.other.find((b) => b.id === booking.id)
+    expect(item).toMatchObject({ status: 'cancelled', payment_incomplete: true })
   })
 
   it('flags only a cancelled, accepted, never-confirmed, expired request as payment_incomplete', async () => {

@@ -56,6 +56,8 @@ async function givenBooking({
   respondBy,
   slotStart,
   slotEnd,
+  acceptedAt,
+  cancelReason,
 }: {
   mode?: 'instant' | 'request'
   status?: BookingStatus
@@ -64,6 +66,8 @@ async function givenBooking({
   respondBy?: Date
   slotStart?: Date
   slotEnd?: Date
+  acceptedAt?: Date
+  cancelReason?: 'buyer_cancelled'
 } = {}) {
   const listing = await createListing(seller.client, seller.user.id, {
     booking_mode: mode,
@@ -79,6 +83,8 @@ async function givenBooking({
     ...(createdAt && { created_at: createdAt.toISOString() }),
     ...(authorizedAt && { authorized_at: authorizedAt.toISOString() }),
     ...(respondBy && { respond_by: respondBy.toISOString() }),
+    ...(acceptedAt && { accepted_at: acceptedAt.toISOString() }),
+    ...(cancelReason && { cancel_reason: cancelReason }),
   })
   return { id, listingId: listing.id, slotId: slot.id, paymentIntentId }
 }
@@ -280,6 +286,40 @@ describe('confirm_booking once the slot has started', () => {
       expect((await readBooking(id)).status).toBe('confirmed')
     },
   )
+
+  // Accepted less than an hour ago, so the cron job leaves this booking alone.
+  it('records an accepted request whose payment came too late as expired', async () => {
+    const { id, paymentIntentId } = await givenBooking({
+      slotStart: minutesFromNow(-40),
+      slotEnd: minutesFromNow(-10),
+      authorizedAt: minutesFromNow(-120),
+      respondBy: minutesFromNow(-40),
+      acceptedAt: minutesFromNow(-45),
+    })
+
+    expect(await confirm(paymentIntentId)).toEqual({
+      outcome: 'cancelled_before_payment',
+      booking_id: id,
+    })
+
+    expect(await readBooking(id)).toMatchObject({
+      status: 'cancelled',
+      cancel_reason: 'expired',
+      confirmed_at: null,
+      slotBooked: false,
+    })
+  })
+
+  it('keeps the reason of a booking that was already cancelled', async () => {
+    const { id, paymentIntentId } = await givenBooking({
+      ...ended,
+      status: 'cancelled',
+      cancelReason: 'buyer_cancelled',
+    })
+
+    expect((await confirm(paymentIntentId)).outcome).toBe('cancelled_before_payment')
+    expect((await readBooking(id)).cancel_reason).toBe('buyer_cancelled')
+  })
 })
 
 describe('confirm_booking under concurrency', () => {
