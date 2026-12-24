@@ -86,28 +86,6 @@ export async function signupWithEmail(prevState: unknown, formData: FormData) {
   return { success: 'Check your email for the confirmation link to complete your signup.' }
 }
 
-export async function loginWithGoogle() {
-  const origin = await getSafeOrigin()
-  const supabase = await createClient()
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: `${origin}/auth/callback`,
-    },
-  })
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  if (!data?.url) {
-    return { error: 'Failed to initiate OAuth flow. Please try again.' }
-  }
-
-  redirect(data.url)
-}
-
 export async function signOutAction() {
   const supabase = await createClient()
   await supabase.auth.signOut()
