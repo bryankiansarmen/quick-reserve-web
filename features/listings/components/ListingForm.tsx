@@ -1,9 +1,10 @@
 'use client'
 
-import { useActionState, type InputHTMLAttributes } from 'react'
+import { useActionState, useEffect, useRef, type InputHTMLAttributes } from 'react'
 import { createListingAction, updateListingAction, ListingActionState } from '../actions'
 import { LISTING_CATEGORIES, BOOKING_MODES } from '@/lib/constants/listings'
 import type { ListingFormValues } from '../validation'
+import { DEFAULT_TIME_ZONE, findTimeZone } from '@/lib/utils/timezone'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { ImageUpload } from './ImageUpload'
@@ -13,6 +14,18 @@ interface ListingFormProps {
   listingId?: string
   /** Pre-populated values for edit mode. */
   initialData?: Partial<ListingFormValues & { price_cents: number }>
+  /** Listed on the server: the browser's own list can differ. */
+  timeZones: string[]
+  /** The zone cannot change while the listing has slots. */
+  timeZoneLocked?: boolean
+}
+
+/**
+ * A form is reset after its action runs. Marking the selected option as the
+ * default keeps the choice through that reset.
+ */
+function keepSelection(select: HTMLSelectElement) {
+  for (const option of select.options) option.defaultSelected = option.selected
 }
 
 
@@ -41,7 +54,12 @@ const categoryLabels: Record<string, string> = {
   'activity-space': 'Activity Space',
 }
 
-export function ListingForm({ listingId, initialData }: ListingFormProps) {
+export function ListingForm({
+  listingId,
+  initialData,
+  timeZones,
+  timeZoneLocked = false,
+}: ListingFormProps) {
   const isEdit = !!listingId
   const action = isEdit ? updateListingAction : createListingAction
 
@@ -51,6 +69,26 @@ export function ListingForm({ listingId, initialData }: ListingFormProps) {
   )
 
   const errors = state?.errors ?? {}
+
+  const initialTimeZone = initialData?.time_zone ?? DEFAULT_TIME_ZONE
+  // A stored zone may go by a name the server does not list
+  const timeZoneOptions = timeZones.includes(initialTimeZone)
+    ? timeZones
+    : [initialTimeZone, ...timeZones]
+
+  const timeZoneRef = useRef<HTMLSelectElement>(null)
+  const timeZoneChosen = useRef(false)
+
+  // The browser's zone is only known after mount. It must not replace a choice,
+  // including one made before the page hydrated.
+  useEffect(() => {
+    const select = timeZoneRef.current
+    if (isEdit || !select || timeZoneChosen.current || select.value !== DEFAULT_TIME_ZONE) return
+
+    const browserZone = new Intl.DateTimeFormat().resolvedOptions().timeZone
+    select.value = findTimeZone(browserZone, timeZones) ?? DEFAULT_TIME_ZONE
+    keepSelection(select)
+  }, [isEdit, timeZones])
 
   const defaultPrice =
     initialData?.price_cents !== undefined
@@ -136,6 +174,41 @@ export function ListingForm({ listingId, initialData }: ListingFormProps) {
           placeholder="e.g. Downtown San Francisco, CA"
         />
       </Field>
+
+      {timeZoneLocked ? (
+        <Field
+          id="time_zone"
+          label="Time zone"
+          hint="The time zone cannot change while this listing has slots."
+          error={errors.time_zone?.[0]}
+        >
+          <Input name="time_zone" type="text" readOnly value={initialTimeZone} />
+        </Field>
+      ) : (
+        <Field
+          id="time_zone"
+          label={<>Time zone {req}</>}
+          hint="Slot times are entered and shown in this zone."
+          error={errors.time_zone?.[0]}
+        >
+          <Select
+            ref={timeZoneRef}
+            name="time_zone"
+            required
+            defaultValue={initialTimeZone}
+            onChange={(e) => {
+              timeZoneChosen.current = true
+              keepSelection(e.target)
+            }}
+          >
+            {timeZoneOptions.map((timeZone) => (
+              <option key={timeZone} value={timeZone}>
+                {timeZone}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
 
       {/* Booking mode */}
       <fieldset>

@@ -15,7 +15,27 @@ export function listTimeZones(): string[] {
 }
 
 export function isSupportedTimeZone(value: string): boolean {
-  return listTimeZones().includes(value)
+  return findTimeZone(value, listTimeZones()) !== undefined
+}
+
+/**
+ * The entry of a list that names the same zone as a value. Runtimes differ in
+ * which name they use for some zones, such as Asia/Kolkata and Asia/Calcutta.
+ */
+export function findTimeZone(value: string, timeZones: string[]): string | undefined {
+  if (timeZones.includes(value)) return value
+
+  const canonical = canonicalTimeZone(value)
+  return canonical && timeZones.find((timeZone) => canonicalTimeZone(timeZone) === canonical)
+}
+
+/** The name this runtime uses for a zone, or undefined if it does not know it. */
+function canonicalTimeZone(value: string): string | undefined {
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone
+  } catch {
+    return undefined
+  }
 }
 
 /**

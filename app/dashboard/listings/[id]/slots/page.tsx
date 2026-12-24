@@ -19,7 +19,7 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
   // Fetch listing and verify ownership
   const { data: listing, error: listingError } = await supabase
     .from('listings')
-    .select('id, title, category, status, seller_id')
+    .select('id, title, category, status, seller_id, time_zone')
     .eq('id', id)
     .single()
   
@@ -74,7 +74,7 @@ export default async function ListingAvailabilityPage({ params }: PageProps) {
             <h2 className="text-lg font-semibold text-fg mb-4">
               Add Availability Slot
             </h2>
-            <AddSlotForm listingId={id} />
+            <AddSlotForm listingId={id} timeZone={listing.time_zone} />
           </div>
         </div>
           

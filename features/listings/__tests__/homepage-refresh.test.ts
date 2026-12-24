@@ -56,6 +56,7 @@ function form(overrides: Record<string, string> = {}) {
     price_dollars: '50',
     location: 'Test City',
     booking_mode: 'instant',
+    time_zone: 'Asia/Manila',
     ...overrides,
   }
   for (const [key, value] of Object.entries(fields)) data.set(key, value)

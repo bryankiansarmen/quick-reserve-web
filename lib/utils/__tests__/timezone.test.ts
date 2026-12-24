@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_TIME_ZONE,
+  findTimeZone,
   formatZoneLabel,
   isSupportedTimeZone,
   listTimeZones,
@@ -24,6 +25,23 @@ describe('isSupportedTimeZone', () => {
     expect(isSupportedTimeZone('Asia/Manila')).toBe(true)
     expect(isSupportedTimeZone('UTC')).toBe(true)
     expect(isSupportedTimeZone('+08:00')).toBe(false)
+  })
+})
+
+describe('findTimeZone', () => {
+  it('returns a listed name as it is', () => {
+    expect(findTimeZone('Asia/Manila', ['Asia/Manila'])).toBe('Asia/Manila')
+  })
+
+  it('returns the listed name of the same zone for an alias', () => {
+    expect(findTimeZone('Asia/Calcutta', ['Asia/Kolkata'])).toBe('Asia/Kolkata')
+    expect(findTimeZone('Asia/Kolkata', ['Asia/Calcutta'])).toBe('Asia/Calcutta')
+  })
+
+  it('finds nothing for offsets, unknown names and unlisted zones', () => {
+    expect(findTimeZone('+08:00', listTimeZones())).toBeUndefined()
+    expect(findTimeZone('Not/AZone', listTimeZones())).toBeUndefined()
+    expect(findTimeZone('Asia/Tokyo', ['Asia/Manila'])).toBeUndefined()
   })
 })
 

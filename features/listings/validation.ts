@@ -6,6 +6,9 @@ import {
   SEARCH_DEFAULTS,
 } from '@/lib/constants/listings'
 import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
+import { isSupportedTimeZone } from '@/lib/utils/timezone'
+
+export const INVALID_TIME_ZONE_MESSAGE = 'Please select a valid time zone'
 
 /**
  * Zod schema for the create/edit listing form.
@@ -38,6 +41,10 @@ export const listingSchema = z.object({
     .positive('Price must be greater than 0'),
 
   location: z.string().min(1, 'Location is required'),
+
+  time_zone: z
+    .string({ message: INVALID_TIME_ZONE_MESSAGE })
+    .refine(isSupportedTimeZone, { message: INVALID_TIME_ZONE_MESSAGE }),
 
   booking_mode: z.enum(BOOKING_MODES, {
     message: 'Please select a booking mode',

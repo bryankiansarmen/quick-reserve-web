@@ -1,19 +1,24 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
 import { addSlotAction } from '../actions'
 import { formatSlotRange, formatDuration } from '@/lib/utils/time'
+import { formatZoneLabel, localTimeToUtc, toLocalDateTime } from '@/lib/utils/timezone'
 import type { SlotActionState } from '@/features/listings/types'
 
 interface AddSlotFormProps {
   listingId: string
+  /** The listing's zone, which the typed times are in. */
+  timeZone: string
 }
+
+const subscribeToNothing = () => () => {}
 
 const req = <span className="text-danger dark:text-red-400" aria-hidden="true">*</span>
 
-export function AddSlotForm({ listingId }: AddSlotFormProps) {
+export function AddSlotForm({ listingId, timeZone }: AddSlotFormProps) {
   const [state, formAction, isPending] = useActionState<SlotActionState | null, FormData>(
     addSlotAction,
     null
@@ -38,33 +43,28 @@ export function AddSlotForm({ listingId }: AddSlotFormProps) {
 
   const handleStartTimeChange = (value: string) => {
     setStartTime(value)
-    if (value) {
-      const [datePart, timePart] = value.split('T')
-      const [hours, minutes] = timePart.split(':')
-
-      const start = new Date(datePart)
-      start.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0)
-
-      const end = new Date(start.getTime() + 60 * 60 * 1000)
-
-      const year = end.getFullYear()
-      const month = String(end.getMonth() + 1).padStart(2, '0')
-      const date = String(end.getDate()).padStart(2, '0')
-      const endHours = String(end.getHours()).padStart(2, '0')
-      const endMinutes = String(end.getMinutes()).padStart(2, '0')
-
-      const endISO = `${year}-${month}-${date}T${endHours}:${endMinutes}`
-      setEndTime(endISO)
+    // UTC arithmetic on the typed text, so that the browser's zone and its
+    // clock changes play no part. A half-typed year can fail to parse.
+    const start = Date.parse(`${value}:00Z`)
+    if (!Number.isNaN(start)) {
+      setEndTime(new Date(start + 60 * 60 * 1000).toISOString().slice(0, 16))
     }
   }
 
   const errors = state?.errors ?? {}
 
-  const now = new Date()
-  const minDateTime = now.toISOString().slice(0, 16)
+  // Depends on the current time, so it is left out of the server render, which
+  // could not match it
+  const now = useSyncExternalStore(
+    subscribeToNothing,
+    () => toLocalDateTime(new Date(), timeZone),
+    () => undefined,
+  )
+  const zoneLabel =
+    now && formatZoneLabel(timeZone, localTimeToUtc(startTime, timeZone) ?? new Date())
 
   const durationPreview = startTime && endTime
-    ? formatDuration(startTime, endTime)
+    ? formatDuration(`${startTime}Z`, `${endTime}Z`)
     : null
 
   return (
@@ -128,12 +128,17 @@ export function AddSlotForm({ listingId }: AddSlotFormProps) {
         </div>
       )}
 
-      <Field id="start_time" label={<>Start time {req}</>} error={errors.start_time?.[0]}>
+      <Field
+        id="start_time"
+        label={<>Start time {req}</>}
+        hint={`Times are in ${timeZone}${zoneLabel ? ` (${zoneLabel})` : ''}`}
+        error={errors.start_time?.[0]}
+      >
         <Input
           name="start_time"
           type="datetime-local"
           required
-          min={minDateTime}
+          min={now}
           value={startTime}
           onChange={(e) => handleStartTimeChange(e.target.value)}
         />
@@ -145,7 +150,7 @@ export function AddSlotForm({ listingId }: AddSlotFormProps) {
             name="end_time"
             type="datetime-local"
             required
-            min={startTime || minDateTime}
+            min={startTime || now}
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
           />
