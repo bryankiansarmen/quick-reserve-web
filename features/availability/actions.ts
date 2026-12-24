@@ -8,7 +8,8 @@ import type { SlotActionState, AvailabilitySlot } from '@/features/listings/type
 
 /** The error for a typed time that could not be converted to an instant. */
 function slotTimeError(value: string, field: 'start' | 'end'): string {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)
+  // localTimeToUtc also refuses years before 1001, which exist in every zone
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && value >= '1001'
     ? 'This time does not exist in the listing’s time zone.'
     : `Invalid ${field} time format`
 }

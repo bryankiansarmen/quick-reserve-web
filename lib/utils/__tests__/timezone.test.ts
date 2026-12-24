@@ -21,10 +21,12 @@ describe('listTimeZones', () => {
 })
 
 describe('isSupportedTimeZone', () => {
-  it('accepts listed zones only', () => {
-    expect(isSupportedTimeZone('Asia/Manila')).toBe(true)
-    expect(isSupportedTimeZone('UTC')).toBe(true)
-    expect(isSupportedTimeZone('+08:00')).toBe(false)
+  it.each(['Asia/Manila', 'UTC', 'Etc/GMT-8'])('accepts the named zone %s', (zone) => {
+    expect(isSupportedTimeZone(zone)).toBe(true)
+  })
+
+  it.each(['+08:00', '-05:00', '+0800', 'Not/AZone', ''])('rejects "%s"', (value) => {
+    expect(isSupportedTimeZone(value)).toBe(false)
   })
 })
 

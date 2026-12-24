@@ -119,7 +119,7 @@ describe('addSlotAction listing time zone', () => {
     expect(m.mockInsert).not.toHaveBeenCalled()
   })
 
-  it.each(['', '2099-01-01T10:00:00Z'])('rejects the malformed time "%s"', async (value) => {
+  it.each(['', '2099-01-01T10:00:00Z', '0202-12-28T10:00'])('rejects the malformed time "%s"', async (value) => {
     const result = await addSlotAction(null, slotForm(value, value))
 
     expect(result.errors).toEqual({

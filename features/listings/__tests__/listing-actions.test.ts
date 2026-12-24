@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createListingAction, updateListingAction } from '../actions'
 
-const m = vi.hoisted(() => ({ error: null as { code: string; message: string } | null }))
+const m = vi.hoisted(() => ({
+  error: null as { code: string; message: string } | null,
+  update: vi.fn(),
+  redirect: vi.fn(),
+}))
 
+vi.mock('next/navigation', () => ({ redirect: m.redirect }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }))
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -12,7 +17,10 @@ vi.mock('@/lib/supabase/server', () => ({
     },
     from: () => ({
       insert: () => Promise.resolve({ error: m.error }),
-      update: () => ({ eq: () => ({ eq: () => Promise.resolve({ error: m.error }) }) }),
+      update: (values: unknown) => {
+        m.update(values)
+        return { eq: () => ({ eq: () => Promise.resolve({ error: m.error }) }) }
+      },
     }),
   }),
 }))
@@ -31,9 +39,21 @@ function listingForm() {
 
 beforeEach(() => {
   m.error = null
+  m.update.mockReset()
+  m.redirect.mockReset()
 })
 
 describe('listing actions and the time zone', () => {
+  it('saves an edit of a listing whose zone is not one the app offers', async () => {
+    const form = listingForm()
+    form.set('time_zone', 'Etc/GMT-8')
+
+    await updateListingAction(null, form)
+
+    expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ time_zone: 'Etc/GMT-8' }))
+    expect(m.redirect).toHaveBeenCalledWith('/dashboard/listings')
+  })
+
   it('reports a zone change on a listing with slots as a field error', async () => {
     m.error = { code: 'LST01', message: 'time_zone_locked' }
 

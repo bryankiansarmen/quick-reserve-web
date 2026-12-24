@@ -14,8 +14,13 @@ export function listTimeZones(): string[] {
   return [...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC'])].sort()
 }
 
+/**
+ * True for any named zone this runtime knows, listed or not, so that a stored
+ * zone can always be saved again. Offsets such as +08:00 are not names. The
+ * database checks the exact spelling.
+ */
 export function isSupportedTimeZone(value: string): boolean {
-  return findTimeZone(value, listTimeZones()) !== undefined
+  return !/^[+-]/.test(value) && canonicalTimeZone(value) !== undefined
 }
 
 /**
@@ -29,7 +34,11 @@ export function findTimeZone(value: string, timeZones: string[]): string | undef
   return canonical && timeZones.find((timeZone) => canonicalTimeZone(timeZone) === canonical)
 }
 
-/** The name this runtime uses for a zone, or undefined if it does not know it. */
+/**
+ * The name this runtime uses for a zone, or undefined if it does not know it.
+ * Alias matching relies on every alias of a zone getting one name here. If an
+ * engine stops doing so, the browser prefill falls back to the default.
+ */
 function canonicalTimeZone(value: string): string | undefined {
   try {
     return new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone
