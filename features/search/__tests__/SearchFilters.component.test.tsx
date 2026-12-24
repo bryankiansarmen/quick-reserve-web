@@ -299,9 +299,9 @@ describe('SearchFilters', () => {
 
   // At 11:00 UTC these two zones are on different days
   it.each([
-    ['Pacific/Kiritimati', '2026-12-25'],
-    ['Pacific/Pago_Pago', '2026-12-24'],
-  ])('sets minimum date to today in the browser zone (%s)', (zone, today) => {
+    ['Pacific/Kiritimati', '2026-12-25', '2027-01-24'],
+    ['Pacific/Pago_Pago', '2026-12-24', '2027-01-23'],
+  ])('offers today to 30 days ahead in the browser zone (%s)', (zone, today, last) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-24T11:00:00Z'))
     vi.stubEnv('TZ', zone)
@@ -310,11 +310,14 @@ describe('SearchFilters', () => {
       <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
     )
 
-    expect(screen.getByLabelText('Available Date')).toHaveAttribute('min', today)
+    const input = screen.getByLabelText('Available Date')
+    expect(input).toHaveAttribute('min', today)
+    expect(input).toHaveAttribute('max', last)
+    expect(input).toHaveAccessibleDescription('Up to 30 days ahead')
   })
 
   // The server cannot know the browser's day, so a value from it could not match
-  it('leaves the minimum date out of the server render', () => {
+  it('leaves the date limits out of the server render', () => {
     const html = renderToString(
       <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
     )
@@ -324,6 +327,7 @@ describe('SearchFilters', () => {
 
     expect(input).not.toBeNull()
     expect(input!.hasAttribute('min')).toBe(false)
+    expect(input!.hasAttribute('max')).toBe(false)
   })
 
   it('handles category selection', async () => {

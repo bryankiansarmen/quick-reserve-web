@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import type { Tables } from '@/lib/supabase/database.types'
 import { narrowForDisplay } from '@/lib/supabase/narrow'
 import { BOOKING_MODES, SEARCH_DEFAULTS } from '@/lib/constants/listings'
+import { bookingWindowEnd } from '@/lib/utils/time'
 import {
   LISTING_STATUSES,
   type ListingSearchParams,
@@ -73,11 +74,11 @@ export async function searchListings(
   } = params
 
   // Base query: published listings only, with exact count. With a date, an
-  // inner embed keeps only listings with a free slot that starts on that date at
-  // the venue and has not started yet, as the listing page shows; PostgREST
-  // applies it as a join in SQL and returns each listing once, so no slot rows
-  // travel to the app. (The foreign key is named because bookings also links the
-  // two tables.)
+  // inner embed keeps only listings with a free slot on that date at the venue
+  // which the listing page shows too: not started yet, and inside the booking
+  // window. PostgREST applies it as a join in SQL and returns each listing once,
+  // so no slot rows travel to the app. (The foreign key is named because bookings
+  // also links the two tables.)
   const columns = date
     ? `${SEARCH_COLUMNS}, availability_slots!availability_slots_listing_id_fkey!inner(id)`
     : SEARCH_COLUMNS
@@ -90,10 +91,12 @@ export async function searchListings(
     .eq('status', 'published')
 
   if (date) {
+    const now = new Date()
     query = query
       .eq('availability_slots.is_booked', false)
       .eq('availability_slots.local_date', date)
-      .gt('availability_slots.start_time', new Date().toISOString())
+      .gt('availability_slots.start_time', now.toISOString())
+      .lte('availability_slots.start_time', bookingWindowEnd(now).toISOString())
   }
 
   // Apply category filter
@@ -181,7 +184,7 @@ export async function searchListings(
  * - Listing not found
  * - Non-owner tries to view unpublished listing
  *
- * Slots are filtered to next 30 days, future-only (start_time > now()).
+ * Slots are future-only and inside the booking window (BOOKING_WINDOW_DAYS).
  *
  * Wrapped in React cache(), which keys on argument identity: callers in the
  * same request (metadata and page) must pass the same `userId` to share one
@@ -239,9 +242,8 @@ export const getListingDetail = cache(async function getListingDetail(
     return null
   }
 
-  // Fetch future availability slots (next 30 days)
+  // Fetch future availability slots inside the booking window
   const now = new Date()
-  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
 
   // Slots and the rating aggregate are independent: fetch them together.
   // The rating comes from the published_listings_with_rating view, which only
@@ -252,7 +254,7 @@ export const getListingDetail = cache(async function getListingDetail(
     .select('id, listing_id, start_time, end_time, is_booked, created_at, updated_at')
     .eq('listing_id', listingId)
     .gte('start_time', now.toISOString()) // future only
-    .lte('start_time', thirtyDaysFromNow.toISOString()) // within 30 days
+    .lte('start_time', bookingWindowEnd(now).toISOString())
     .order('start_time', { ascending: true })
   const ratingQuery =
     listing.status === 'published'

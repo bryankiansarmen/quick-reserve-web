@@ -169,7 +169,7 @@ export function BookingSection({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-fg">
                 <span className="text-3xl font-bold">{price}</span>
-                <span className="ml-1 text-base text-fg-muted">/hour</span>
+                <span className="ml-1 text-base text-fg-muted">/ slot</span>
               </p>
               <BookingModeBadge isInstant={isInstant} />
             </div>
@@ -222,7 +222,7 @@ export function BookingSection({
           <div className="min-w-0 flex-1">
             <p className="text-fg">
               <span className="text-lg font-bold">{price}</span>
-              <span className="ml-1 text-sm text-fg-muted">/hour</span>
+              <span className="ml-1 text-sm text-fg-muted">/ slot</span>
             </p>
             {state.error ? (
               <p className="flex items-start gap-1 text-sm text-fg">

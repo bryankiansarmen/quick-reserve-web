@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { TimeZoneNote } from '@/components/ui/TimeZoneNote'
+import { BOOKING_WINDOW_DAYS } from '@/lib/constants/listings'
 import { formatTimeRange, formatAvailabilityDate, groupSlotsByDate } from '@/lib/utils/time'
 import type { AvailabilitySlot } from '../types'
 
@@ -49,8 +50,8 @@ export function AvailabilityCalendar({
         <div className="rounded-2xl border border-default bg-surface-muted p-8 text-center">
           <p className="text-fg-muted">
             {totalSlots > 0
-              ? 'All upcoming slots for the next 30 days are currently booked. Check back soon!'
-              : 'No upcoming availability for the next 30 days'}
+              ? `All upcoming slots for the next ${BOOKING_WINDOW_DAYS} days are currently booked. Check back soon!`
+              : `No upcoming availability for the next ${BOOKING_WINDOW_DAYS} days`}
           </p>
         </div>
       </div>

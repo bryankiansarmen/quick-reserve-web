@@ -37,7 +37,7 @@ export function ListingCard({ listing }: ListingCardProps) {
       : 'new listing'
   const accessibleName = [
     `View details for ${listing.title}`,
-    `${formatPriceShort(listing.price_cents)}/hour`,
+    `${formatPriceShort(listing.price_cents)} / slot`,
     ...(listing.booking_mode === 'instant' ? ['Instant Book'] : []),
     ratingLabel,
   ].join(', ')
@@ -90,7 +90,7 @@ export function ListingCard({ listing }: ListingCardProps) {
           <div className="text-lg font-semibold text-fg">
             {formatPriceShort(listing.price_cents)}
             <span className="text-sm font-normal text-fg-muted ml-1">
-              /hour
+              / slot
             </span>
           </div>
 

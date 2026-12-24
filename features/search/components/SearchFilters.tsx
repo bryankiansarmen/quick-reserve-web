@@ -7,13 +7,14 @@ import { Field, Input, Select } from '@/components/ui/Field'
 import { CATEGORY_OPTIONS } from '@/lib/constants/categories'
 import { dollarsToCents } from '@/lib/utils/currency'
 import {
+  BOOKING_WINDOW_DAYS,
   LISTING_CATEGORIES,
   LISTING_SORTS,
   SEARCH_DEFAULTS,
   type ListingCategory,
   type ListingSort,
 } from '@/lib/constants/listings'
-import { isRealCalendarDate, isPastDayEverywhere } from '@/lib/utils/time'
+import { bookingWindowEnd, isRealCalendarDate, isPastDayEverywhere } from '@/lib/utils/time'
 import { toLocalDate } from '@/lib/utils/timezone'
 import type { ListingSearchParams } from '@/features/listings/types'
 
@@ -32,6 +33,10 @@ interface FilterValues {
 }
 
 const subscribeToNothing = () => () => {}
+
+/** The day of an instant in the browser's zone. */
+const browserDate = (at: Date) =>
+  toLocalDate(at, Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 /** In menu order. */
 const SORT_LABELS: Record<ListingSort, string> = {
@@ -140,11 +145,16 @@ export function SearchFilters({
     onFilterChange(SEARCH_DEFAULTS)
   }, [onFilterChange])
 
-  // Today in the browser's zone, which the server does not know, so it is left
+  // Days in the browser's zone, which the server does not know, so they are left
   // out of the server render
   const minDate = useSyncExternalStore(
     subscribeToNothing,
-    () => toLocalDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone),
+    () => browserDate(new Date()),
+    () => undefined,
+  )
+  const maxDate = useSyncExternalStore(
+    subscribeToNothing,
+    () => browserDate(bookingWindowEnd(new Date())),
     () => undefined,
   )
 
@@ -201,7 +211,7 @@ export function SearchFilters({
       </Field>
 
       <fieldset className="space-y-2">
-        <legend className="block text-sm font-medium text-fg">Price Range ($/hour)</legend>
+        <legend className="block text-sm font-medium text-fg">Price Range ($ / slot)</legend>
         <div className="grid grid-cols-2 gap-2">
           <Field id="minPrice" label="Minimum price" srOnlyLabel>
             <Input
@@ -226,12 +236,13 @@ export function SearchFilters({
         </div>
       </fieldset>
 
-      <Field id="date" label="Available Date">
+      <Field id="date" label="Available Date" hint={`Up to ${BOOKING_WINDOW_DAYS} days ahead`}>
         <Input
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
           min={minDate}
+          max={maxDate}
         />
       </Field>
 
