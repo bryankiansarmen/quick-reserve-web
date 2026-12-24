@@ -41,6 +41,7 @@ test.beforeEach(async ({ page, browser }) => {
 test.afterEach(async () => {
   await hostPage?.context().close()
   await cleanUp(userIds)
+  userIds = []
 })
 
 test('a host accepts a request and the buyer is charged', async () => {

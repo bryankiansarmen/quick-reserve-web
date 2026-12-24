@@ -70,6 +70,8 @@ export default defineConfig({
         STRIPE_SECRET_KEY: stripeSecretKey,
         STRIPE_WEBHOOK_SECRET: 'whsec_e2e',
         INTERNAL_NOTIFICATION_TOKEN: INTERNAL_TOKEN,
+        // Overrides a key set in the shell, so no email can be sent.
+        RESEND_API_KEY: '',
       },
     },
   ],
