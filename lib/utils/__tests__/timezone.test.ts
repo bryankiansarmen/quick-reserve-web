@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_TIME_ZONE,
+  formatZoneLabel,
+  isSupportedTimeZone,
+  listTimeZones,
+  localTimeToUtc,
+  toLocalDate,
+  toLocalDateTime,
+} from '../timezone'
+
+describe('listTimeZones', () => {
+  it('lists the default zone and UTC once each, sorted', () => {
+    const zones = listTimeZones()
+    expect(zones).toContain(DEFAULT_TIME_ZONE)
+    expect(zones).toContain('UTC')
+    expect(new Set(zones).size).toBe(zones.length)
+    expect(zones).toEqual([...zones].sort())
+  })
+})
+
+describe('isSupportedTimeZone', () => {
+  it('accepts listed zones only', () => {
+    expect(isSupportedTimeZone('Asia/Manila')).toBe(true)
+    expect(isSupportedTimeZone('UTC')).toBe(true)
+    expect(isSupportedTimeZone('+08:00')).toBe(false)
+  })
+})
+
+describe('localTimeToUtc', () => {
+  it('reads the time in the given zone', () => {
+    expect(localTimeToUtc('2026-12-28T10:00', 'Asia/Manila')).toBe('2026-12-28T02:00:00.000Z')
+    expect(localTimeToUtc('2026-12-28T10:00', 'America/New_York')).toBe('2026-12-28T15:00:00.000Z')
+  })
+
+  it('rejects a time skipped by a daylight-saving change', () => {
+    expect(localTimeToUtc('2027-03-14T02:30', 'America/New_York')).toBeNull()
+  })
+
+  it('takes the first of a time that occurs twice', () => {
+    expect(localTimeToUtc('2027-11-07T01:30', 'America/New_York')).toBe('2027-11-07T05:30:00.000Z')
+  })
+
+  it('rejects impossible or badly formed input', () => {
+    expect(localTimeToUtc('2027-02-31T10:00', 'Asia/Manila')).toBeNull()
+    expect(localTimeToUtc('2027-13-01T10:00', 'Asia/Manila')).toBeNull()
+    expect(localTimeToUtc('2026-12-28T10:00:00Z', 'Asia/Manila')).toBeNull()
+    expect(localTimeToUtc('', 'Asia/Manila')).toBeNull()
+  })
+})
+
+describe('formatting an instant in a zone', () => {
+  it('gives the local date and time', () => {
+    expect(toLocalDateTime('2026-12-28T02:00:00Z', 'Asia/Manila')).toBe('2026-12-28T10:00')
+    expect(toLocalDateTime(new Date('2026-12-27T16:00:00Z'), 'Asia/Manila')).toBe('2026-12-28T00:00')
+  })
+
+  it('gives the local date when it differs from the UTC date', () => {
+    expect(toLocalDate('2026-12-27T23:00:00Z', 'Asia/Manila')).toBe('2026-12-28')
+  })
+
+  it('labels the zone by its offset at that instant', () => {
+    expect(formatZoneLabel('Asia/Manila', '2026-12-28T02:00:00Z')).toBe('GMT+8')
+    expect(formatZoneLabel('America/New_York', '2026-12-28T15:00:00Z')).toBe('GMT-5')
+    expect(formatZoneLabel('America/New_York', new Date('2027-07-01T15:00:00Z'))).toBe('GMT-4')
+  })
+})
