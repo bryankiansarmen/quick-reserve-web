@@ -10,6 +10,7 @@ import { ListingCard } from '@/features/listings/components/ListingCard'
 import { CATEGORY_LABELS } from '@/lib/constants/categories'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { SITE_URL } from '@/lib/constants/site'
 import { MapPin, Star } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -48,7 +49,7 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
       title: listing.title,
       description,
       type: 'website',
-      url: `https://quickreserve.com/listings/${listing.id}`,
+      url: `${SITE_URL}/listings/${listing.id}`,
       ...(listing.images[0] && {
         images: [
           {

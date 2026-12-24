@@ -7,6 +7,7 @@ import { TrustSection } from '@/features/marketing/components/TrustSection'
 import { Button } from '@/components/ui/Button'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { getFeaturedListings, getCategoryCounts } from '@/features/marketing/queries'
+import { SITE_URL } from '@/lib/constants/site'
 
 export const metadata: Metadata = {
   title: 'Quick Reserve | Book Studios, Venues & Spaces',
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
     description:
       'Find and book the perfect space for your next project',
     type: 'website',
-    url: 'https://quickreserve.com',
+    url: SITE_URL,
   },
   twitter: {
     card: 'summary_large_image',
@@ -82,10 +83,10 @@ function StructuredData() {
     name: 'Quick Reserve',
     description:
       'Book photography studios, event venues, meeting rooms, and activity spaces by the hour',
-    url: 'https://quickreserve.com',
+    url: SITE_URL,
     potentialAction: {
       '@type': 'SearchAction',
-      target: 'https://quickreserve.com/search?location={search_term_string}',
+      target: `${SITE_URL}/search?location={search_term_string}`,
       'query-input': 'required name=search_term_string',
     },
   }
