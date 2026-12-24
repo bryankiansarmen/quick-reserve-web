@@ -47,6 +47,12 @@ describe('localTimeToUtc', () => {
     expect(localTimeToUtc('2026-12-28T10:00:00Z', 'Asia/Manila')).toBeNull()
     expect(localTimeToUtc('', 'Asia/Manila')).toBeNull()
   })
+
+  it('returns null instead of throwing for a mistyped early year', () => {
+    expect(localTimeToUtc('0202-12-28T10:00', 'Asia/Manila')).toBeNull()
+    expect(localTimeToUtc('0000-01-01T10:00', 'Asia/Manila')).toBeNull()
+    expect(() => localTimeToUtc('1000-01-01T10:00', 'Asia/Manila')).not.toThrow()
+  })
 })
 
 describe('formatting an instant in a zone', () => {

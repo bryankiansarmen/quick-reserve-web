@@ -29,6 +29,9 @@ export function isSupportedTimeZone(value: string): boolean {
  */
 export function localTimeToUtc(local: string, timeZone: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null
+  // Years below 1000 are not padded when formatted back, and the probe a day
+  // before early 1000 falls in one
+  if (local < '1001') return null
 
   // The typed text read as if it were UTC
   const wall = Date.parse(`${local}:00Z`)
@@ -49,6 +52,8 @@ export function localTimeToUtc(local: string, timeZone: string): string | null {
 
 /**
  * The local date and time of an instant in a zone, as YYYY-MM-DDTHH:mm.
+ * A string `at` must include Z or an offset; without one it is read in the
+ * machine's zone.
  */
 export function toLocalDateTime(at: string | Date, timeZone: string): string {
   // The Swedish locale writes dates as YYYY-MM-DD HH:mm
@@ -67,6 +72,8 @@ export function toLocalDateTime(at: string | Date, timeZone: string): string {
 
 /**
  * The local calendar date of an instant in a zone, as YYYY-MM-DD.
+ * A string `at` must include Z or an offset; without one it is read in the
+ * machine's zone.
  */
 export function toLocalDate(at: string | Date, timeZone: string): string {
   return toLocalDateTime(at, timeZone).slice(0, 10)
@@ -74,6 +81,8 @@ export function toLocalDate(at: string | Date, timeZone: string): string {
 
 /**
  * The zone's offset label at an instant, for example "GMT+8".
+ * A string `at` must include Z or an offset; without one it is read in the
+ * machine's zone.
  */
 export function formatZoneLabel(timeZone: string, at: string | Date): string {
   const parts = new Intl.DateTimeFormat('en-US', {
