@@ -14,6 +14,7 @@
     "test:integration:watch": "cross-env TEST_INTEGRATION=true vitest --environment node integration.test",
     "test:api": "cross-env TEST_INTEGRATION=true vitest run --environment node api.test",
     "test:all": "cross-env TEST_INTEGRATION=true vitest run",
+    "test:e2e": "playwright test",
     "test:coverage": "vitest run --coverage --exclude '**/*.integration.test.*' --exclude '**/*.api.test.*'",
     "test:coverage:integration": "cross-env TEST_INTEGRATION=true vitest run --environment node integration.test --coverage",
     "test:coverage:all": "cross-env TEST_INTEGRATION=true vitest run --coverage"
