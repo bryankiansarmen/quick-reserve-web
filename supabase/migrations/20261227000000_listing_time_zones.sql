@@ -14,21 +14,27 @@
 --             20261224000000_request_payment_holds.sql (respond_by),
 --             20261225000000_immutable_slots.sql (column privileges)
 
-alter table public.listings
-  add column time_zone text not null default 'Asia/Manila';
-alter table public.availability_slots
-  add column local_date date;
-
-comment on column public.listings.time_zone is
-  'IANA time zone of the venue. Fixed while the listing has slots.';
-comment on column public.availability_slots.local_date is
-  'Date of start_time in the listing''s time zone. Set by a trigger.';
-
--- One block, so the correction applies completely or not at all. The constraint
--- is dropped first because it is checked row by row: a slot may move onto the
--- old time of another slot that has not moved yet.
+-- One block, so the columns and the correction apply completely or not at all,
+-- whether or not the file runs in a transaction.
+--
+-- The tables are locked first. The booking functions lock a booking and then
+-- read its slot, while the correction writes slots and then bookings, so without
+-- these locks the two could deadlock. The timeout is per lock and lasts until
+-- the transaction ends; it keeps a busy table from blocking the app behind this
+-- migration. If it is reached, nothing has changed: run the migration again.
 do $$
 begin
+  set local lock_timeout = '5s';
+  lock table public.bookings, public.listings, public.availability_slots
+    in access exclusive mode;
+
+  alter table public.listings
+    add column time_zone text not null default 'Asia/Manila';
+  alter table public.availability_slots
+    add column local_date date;
+
+  -- Dropped because it is checked row by row: a slot may move onto the old time
+  -- of another slot that has not moved yet.
   alter table public.availability_slots drop constraint no_overlapping_slots;
 
   update public.availability_slots s
@@ -50,12 +56,17 @@ begin
   set respond_by = least(b.respond_by, s.start_time)
   from public.availability_slots s
   where s.id = b.slot_id and b.status = 'pending' and b.respond_by is not null;
+
+  -- A check instead of "not null", so that generated insert types leave the
+  -- column optional: the trigger below fills it.
+  alter table public.availability_slots
+    add constraint availability_slots_local_date_set check (local_date is not null);
 end $$;
 
--- A check instead of "not null", so that generated insert types leave the column
--- optional: the trigger below fills it.
-alter table public.availability_slots
-  add constraint availability_slots_local_date_set check (local_date is not null);
+comment on column public.listings.time_zone is
+  'IANA time zone of the venue. Fixed while the listing has slots.';
+comment on column public.availability_slots.local_date is
+  'Date of start_time in the listing''s time zone. Set by a trigger.';
 
 create index idx_availability_slots_local_date
   on public.availability_slots (local_date, listing_id);
@@ -86,7 +97,8 @@ create trigger trg_availability_slots_local_date
   for each row execute function public.set_slot_local_date();
 
 -- Raises:
---   22023  the zone is not a known zone name
+--   22023  the zone is not a known zone name, or is one of the extra names that
+--          Postgres lists but the app's date formatting (Intl) rejects
 --   LST01  the listing has slots, so its zone cannot change
 create function public.check_listing_time_zone()
 returns trigger
@@ -101,7 +113,9 @@ begin
 
   if not exists (
     select 1 from pg_catalog.pg_timezone_names z where z.name = new.time_zone
-  ) then
+  ) or new.time_zone like 'posix/%' or new.time_zone like 'right/%'
+    or new.time_zone in ('Factory', 'localtime', 'posixrules')
+  then
     raise exception 'unknown_time_zone' using errcode = '22023';
   end if;
 

@@ -16,11 +16,9 @@ const slotStart = new Date(`${slotDate}T23:00:00Z`)
 describe('listing time zones', () => {
   const admin = adminClient()
   let seller: Awaited<ReturnType<typeof signUpUser>>
-  let listingIds: string[] = []
 
   async function addListing(overrides: Record<string, unknown> = {}): Promise<string> {
     const { id } = await createListing(seller.client, seller.user.id, overrides)
-    listingIds.push(id)
     return id
   }
 
@@ -49,9 +47,9 @@ describe('listing time zones', () => {
   })
 
   afterEach(async () => {
-    await admin.from('availability_slots').delete().in('listing_id', listingIds)
-    await admin.from('listings').delete().in('id', listingIds)
-    listingIds = []
+    // Deleting a listing deletes its slots.
+    const { error } = await admin.from('listings').delete().eq('seller_id', seller.user.id)
+    if (error) throw new Error(`deleting listings failed: ${error.message}`)
   })
 
   describe('local_date', () => {
@@ -141,23 +139,24 @@ describe('listing time zones', () => {
       expect((await readListing(listingId)).title).toBe('Newer title')
     })
 
-    it('must be a known zone', async () => {
+    // Postgres knows posix/Asia/Manila and Factory, but Intl rejects them.
+    it.each(['Not/AZone', 'posix/Asia/Manila', 'Factory'])('cannot be %s', async (timeZone) => {
       const inserted = await seller.client
         .from('listings')
         .insert({
           seller_id: seller.user.id,
-          title: 'Unknown zone',
+          title: 'Refused zone',
           category: 'photography-studio',
           price_cents: 5000,
           location: 'Test City',
-          time_zone: 'Not/AZone',
+          time_zone: timeZone,
         })
       expect(inserted.error?.code).toBe('22023')
 
       const listingId = await addListing()
       const updated = await seller.client
         .from('listings')
-        .update({ time_zone: 'Not/AZone' })
+        .update({ time_zone: timeZone })
         .eq('id', listingId)
       expect(updated.error?.code).toBe('22023')
       expect((await readListing(listingId)).time_zone).toBe('Asia/Manila')
