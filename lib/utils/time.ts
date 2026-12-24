@@ -154,9 +154,11 @@ export function isRealCalendarDate(dateStr: string): boolean {
 }
 
 /**
- * True when a YYYY-MM-DD day is before today's UTC day. Search dates are UTC
- * days, so this does not depend on the machine's time zone.
+ * True when a YYYY-MM-DD day has ended in every time zone. Venues are in
+ * different zones, so a search date is refused only when it is past for all of
+ * them. This does not depend on the machine's time zone.
  */
-export function isPastUtcDay(dateStr: string): boolean {
-  return dateStr < new Date().toISOString().slice(0, 10)
+export function isPastDayEverywhere(dateStr: string): boolean {
+  // UTC-12 is the last zone to finish a day
+  return dateStr < new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10)
 }

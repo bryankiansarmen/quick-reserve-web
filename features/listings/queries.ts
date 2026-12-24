@@ -73,10 +73,10 @@ export async function searchListings(
   } = params
 
   // Base query: published listings only, with exact count. With a date, an
-  // inner embed keeps only listings with a free slot starting on that UTC day;
-  // PostgREST applies it as a join in SQL and returns each listing once, so no
-  // slot rows travel to the app. (The foreign key is named because bookings
-  // also links the two tables.)
+  // inner embed keeps only listings with a free slot starting on that date at
+  // the venue; PostgREST applies it as a join in SQL and returns each listing
+  // once, so no slot rows travel to the app. (The foreign key is named because
+  // bookings also links the two tables.)
   const columns = date
     ? `${SEARCH_COLUMNS}, availability_slots!availability_slots_listing_id_fkey!inner(id)`
     : SEARCH_COLUMNS
@@ -89,12 +89,9 @@ export async function searchListings(
     .eq('status', 'published')
 
   if (date) {
-    const startOfDay = new Date(`${date}T00:00:00Z`)
-    const startOfNextDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000)
     query = query
       .eq('availability_slots.is_booked', false)
-      .gte('availability_slots.start_time', startOfDay.toISOString())
-      .lt('availability_slots.start_time', startOfNextDay.toISOString())
+      .eq('availability_slots.local_date', date)
   }
 
   // Apply category filter

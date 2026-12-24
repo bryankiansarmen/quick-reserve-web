@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Field'
@@ -13,7 +13,8 @@ import {
   type ListingCategory,
   type ListingSort,
 } from '@/lib/constants/listings'
-import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
+import { isRealCalendarDate, isPastDayEverywhere } from '@/lib/utils/time'
+import { toLocalDate } from '@/lib/utils/timezone'
 import type { ListingSearchParams } from '@/features/listings/types'
 
 interface SearchFiltersProps {
@@ -29,6 +30,8 @@ interface FilterValues {
   date: string
   sort: string
 }
+
+const subscribeToNothing = () => () => {}
 
 /** In menu order. */
 const SORT_LABELS: Record<ListingSort, string> = {
@@ -64,7 +67,7 @@ export function buildFilters(v: FilterValues): ListingSearchParams | null {
   }
   if (v.category && !(LISTING_CATEGORIES as readonly string[]).includes(v.category)) return null
   if (!(LISTING_SORTS as readonly string[]).includes(v.sort)) return null
-  if (v.date && (!isRealCalendarDate(v.date) || isPastUtcDay(v.date))) return null
+  if (v.date && (!isRealCalendarDate(v.date) || isPastDayEverywhere(v.date))) return null
 
   return {
     ...(v.category && { category: v.category as ListingCategory }),
@@ -137,7 +140,13 @@ export function SearchFilters({
     onFilterChange(SEARCH_DEFAULTS)
   }, [onFilterChange])
 
-  const minDate = new Date().toISOString().split('T')[0]
+  // Today in the browser's zone, which the server does not know, so it is left
+  // out of the server render
+  const minDate = useSyncExternalStore(
+    subscribeToNothing,
+    () => toLocalDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone),
+    () => undefined,
+  )
 
   return (
     <div>

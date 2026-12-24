@@ -7,7 +7,7 @@ import {
   formatSlotSummary,
   formatTimeRange,
   groupSlotsByDate,
-  isPastUtcDay,
+  isPastDayEverywhere,
   isRealCalendarDate,
 } from '../time'
 
@@ -104,16 +104,25 @@ describe('isRealCalendarDate', () => {
   })
 })
 
-describe('isPastUtcDay', () => {
+describe('isPastDayEverywhere', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('compares by UTC day', () => {
+  // The last zone to finish a day is UTC-12, where it is still the 27th here
+  it('is true only once the day has ended in every zone', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-24T01:00:00Z'))
-    expect(isPastUtcDay('2026-12-23')).toBe(true)
-    expect(isPastUtcDay('2026-12-24')).toBe(false)
-    expect(isPastUtcDay('2026-12-25')).toBe(false)
+    vi.setSystemTime(new Date('2026-12-28T06:00:00Z'))
+    expect(isPastDayEverywhere('2026-12-26')).toBe(true)
+    expect(isPastDayEverywhere('2026-12-27')).toBe(false)
+    expect(isPastDayEverywhere('2026-12-28')).toBe(false)
+  })
+
+  it('moves on at noon UTC', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T11:59:59Z'))
+    expect(isPastDayEverywhere('2026-12-27')).toBe(false)
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'))
+    expect(isPastDayEverywhere('2026-12-27')).toBe(true)
   })
 })

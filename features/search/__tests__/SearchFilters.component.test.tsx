@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { renderToString } from 'react-dom/server'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SearchFilters } from '../components/SearchFilters'
 import type { ListingSearchParams } from '@/features/listings/types'
 
@@ -14,6 +15,11 @@ describe('SearchFilters', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
   })
 
   it('renders all filter inputs', () => {
@@ -291,15 +297,33 @@ describe('SearchFilters', () => {
     })
   })
 
-  it('sets minimum date to today', () => {
+  // At 11:00 UTC these two zones are on different days
+  it.each([
+    ['Pacific/Kiritimati', '2026-12-25'],
+    ['Pacific/Pago_Pago', '2026-12-24'],
+  ])('sets minimum date to today in the browser zone (%s)', (zone, today) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-24T11:00:00Z'))
+    vi.stubEnv('TZ', zone)
+
     render(
       <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
     )
 
-    const dateInput = screen.getByLabelText('Available Date') as HTMLInputElement
-    const today = new Date().toISOString().split('T')[0]
+    expect(screen.getByLabelText('Available Date')).toHaveAttribute('min', today)
+  })
 
-    expect(dateInput.min).toBe(today)
+  // The server cannot know the browser's day, so a value from it could not match
+  it('leaves the minimum date out of the server render', () => {
+    const html = renderToString(
+      <SearchFilters initialFilters={initialFilters} onFilterChange={mockOnFilterChange} />
+    )
+    const input = new DOMParser()
+      .parseFromString(html, 'text/html')
+      .querySelector('input[type="date"]')
+
+    expect(input).not.toBeNull()
+    expect(input!.hasAttribute('min')).toBe(false)
   })
 
   it('handles category selection', async () => {

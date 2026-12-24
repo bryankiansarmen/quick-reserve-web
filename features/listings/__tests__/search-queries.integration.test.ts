@@ -22,8 +22,8 @@ const DAY_MS = 24 * HOUR_MS
 
 type TestUser = { client: SupabaseClient; user: { id: string } }
 
-/** A day far enough ahead that slots can be created, at 00:00 UTC. */
-function utcDay(daysAhead: number): Date {
+/** A calendar day far enough ahead that slots can be created, at 00:00 UTC. */
+function dayAhead(daysAhead: number): Date {
   const d = new Date(Date.now() + daysAhead * DAY_MS)
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
 }
@@ -84,14 +84,34 @@ describe('searchListings', () => {
   })
 
   describe('date filter', () => {
-    it('includes a listing with a free slot on that UTC day', async () => {
+    /** The instant of a time on a calendar day in Manila, which is UTC+8 all year. */
+    const manila = (day: Date, time: string) => new Date(`${isoDate(day)}T${time}:00+08:00`)
+    const nextDay = (day: Date) => new Date(day.getTime() + DAY_MS)
+    const previousDay = (day: Date) => new Date(day.getTime() - DAY_MS)
+
+    const manilaListing = (location: string) => listingAt(location, { time_zone: 'Asia/Manila' })
+
+    it('includes a listing with a free slot on that day at the venue', async () => {
       const location = uniqueLocation('free')
-      const listing = await listingAt(location)
-      const day = utcDay(20)
-      await createSlot(seller.client, listing.id, new Date(day.getTime() + 23 * HOUR_MS + 30 * 60_000))
+      const listing = await manilaListing(location)
+      const day = dayAhead(20)
+      await createSlot(seller.client, listing.id, manila(day, '23:30'))
 
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data.map((l) => l.id)).toEqual([listing.id])
+    })
+
+    it('finds a slot at 23:00 UTC under the next day, which it is at the venue', async () => {
+      const location = uniqueLocation('early')
+      const listing = await manilaListing(location)
+      const day = dayAhead(27)
+      // 7:00 AM in Manila on the day after
+      await createSlot(seller.client, listing.id, new Date(day.getTime() + 23 * HOUR_MS))
+
+      const venueDay = await searchListings({ location, date: isoDate(nextDay(day)) })
+      expect(venueDay.data.map((l) => l.id)).toEqual([listing.id])
+      const utcDay = await searchListings({ location, date: isoDate(day) })
+      expect(utcDay.data).toEqual([])
     })
 
     async function markBooked(slotId: string) {
@@ -101,9 +121,9 @@ describe('searchListings', () => {
 
     it('excludes a listing whose only slot that day is booked', async () => {
       const location = uniqueLocation('booked')
-      const listing = await listingAt(location)
-      const day = utcDay(21)
-      const slot = await createSlot(seller.client, listing.id, new Date(day.getTime() + 10 * HOUR_MS))
+      const listing = await manilaListing(location)
+      const day = dayAhead(21)
+      const slot = await createSlot(seller.client, listing.id, manila(day, '07:00'))
       await seedBooking({
         listing_id: listing.id,
         buyer_id: buyer.user.id,
@@ -117,31 +137,31 @@ describe('searchListings', () => {
       expect(result.pagination.total).toBe(0)
     })
 
-    it('excludes a listing whose only slot starts at 00:00 UTC the next day', async () => {
+    it('excludes a listing whose only slot starts at the midnight ending that day', async () => {
       const location = uniqueLocation('next-day')
-      const listing = await listingAt(location)
-      const day = utcDay(22)
-      await createSlot(seller.client, listing.id, new Date(day.getTime() + DAY_MS))
+      const listing = await manilaListing(location)
+      const day = dayAhead(22)
+      await createSlot(seller.client, listing.id, manila(nextDay(day), '00:00'))
 
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data).toEqual([])
     })
 
-    it('excludes a listing whose only slot is at 23:30 UTC the previous day', async () => {
+    it('excludes a listing whose only slot is at 23:30 the previous day', async () => {
       const location = uniqueLocation('prev-day')
-      const listing = await listingAt(location)
-      const day = utcDay(26)
-      await createSlot(seller.client, listing.id, new Date(day.getTime() - 30 * 60_000))
+      const listing = await manilaListing(location)
+      const day = dayAhead(26)
+      await createSlot(seller.client, listing.id, manila(previousDay(day), '23:30'))
 
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data).toEqual([])
     })
 
-    it('includes a listing with a slot at 00:00 UTC on the day', async () => {
+    it('includes a listing with a slot at the midnight starting the day', async () => {
       const location = uniqueLocation('midnight')
-      const listing = await listingAt(location)
-      const day = utcDay(23)
-      await createSlot(seller.client, listing.id, day)
+      const listing = await manilaListing(location)
+      const day = dayAhead(23)
+      await createSlot(seller.client, listing.id, manila(day, '00:00'))
 
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data.map((l) => l.id)).toEqual([listing.id])
@@ -149,10 +169,11 @@ describe('searchListings', () => {
 
     it('returns a listing once, counted once, when it has two free slots that day', async () => {
       const location = uniqueLocation('two-slots')
-      const listing = await listingAt(location)
-      const day = utcDay(24)
-      await createSlot(seller.client, listing.id, new Date(day.getTime() + 8 * HOUR_MS))
-      await createSlot(seller.client, listing.id, new Date(day.getTime() + 12 * HOUR_MS))
+      const listing = await manilaListing(location)
+      const day = dayAhead(24)
+      // The first is on the previous day in UTC
+      await createSlot(seller.client, listing.id, manila(day, '07:00'))
+      await createSlot(seller.client, listing.id, manila(day, '15:00'))
 
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data.map((l) => l.id)).toEqual([listing.id])
@@ -188,7 +209,7 @@ describe('searchListings', () => {
   describe('who is searching', () => {
     it('gives a signed-in buyer the same results as a signed-out visitor', async () => {
       const location = uniqueLocation('same')
-      const day = utcDay(25)
+      const day = dayAhead(25)
       const open = await listingAt(location)
       await createSlot(seller.client, open.id, new Date(day.getTime() + 9 * HOUR_MS))
       // The buyer can also read this unpublished listing and its slot (they booked it).
