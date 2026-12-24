@@ -3,6 +3,7 @@ import { adminClient } from '@/tests/helpers/supabase'
 import {
   CARDS,
   PASSWORD,
+  cardForm,
   cleanUp,
   deliverStripeEvent,
   latestBooking,
@@ -131,6 +132,8 @@ test.describe('paying for an instant booking', () => {
     await expect(
       page.getByText('Your card was declined. Please try a different payment method.'),
     ).toBeVisible()
+    // Link opens its own site, which the Content-Security-Policy does not allow.
+    await expect(cardForm(page).getByText(/\bLink\b/)).toHaveCount(0)
 
     await payWithCard(page, CARDS.succeeds)
     await page.waitForURL('**/success**')

@@ -64,6 +64,8 @@ export function CheckoutForm({ bookingId, amountCents, captureMethod }: Checkout
         options={{
           layout: 'tabs',
           paymentMethodOrder: ['card'],
+          // Link opens its own site, which the Content-Security-Policy does not allow.
+          wallets: { link: 'never' },
         }}
       />
 

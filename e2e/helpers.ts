@@ -67,9 +67,14 @@ export async function startBooking(page: Page, button: 'Book Now' | 'Request to 
   await page.waitForURL(/\/checkout\/[0-9a-f-]+$/)
 }
 
+/** Stripe's card form, which is a frame from its own site. */
+export function cardForm(page: Page) {
+  return page.frameLocator('iframe[title="Secure payment input frame"]').first()
+}
+
 /** Fill in Stripe's card form and submit it. */
 export async function payWithCard(page: Page, cardNumber: string): Promise<void> {
-  const form = page.frameLocator('iframe[title="Secure payment input frame"]').first()
+  const form = cardForm(page)
   await form.locator('[name="number"]').fill(cardNumber)
   await form.locator('[name="expiry"]').fill('12 / 34')
   await form.locator('[name="cvc"]').fill('123')
