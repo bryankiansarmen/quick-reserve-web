@@ -67,6 +67,7 @@ describe('listing page for a draft', () => {
 
     expect(m.getListingDetail).toHaveBeenCalledWith('listing-1', 'owner-1')
     expect(metadata.title).toBe('My Draft Studio | Quick Reserve')
+    expect(metadata.description).toBe('Book My Draft Studio in Test City for $50.00 per slot')
   })
 
   it.each([

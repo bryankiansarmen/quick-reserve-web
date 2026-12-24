@@ -26,7 +26,7 @@ describe('ListingCard', () => {
     render(<ListingCard listing={mockListing} />)
 
     expect(screen.getByText('$85')).toBeInTheDocument()
-    expect(screen.getByText('/hour')).toBeInTheDocument()
+    expect(screen.getByText('/ slot')).toBeInTheDocument()
   })
 
   it('shows rating when reviews exist', () => {
@@ -45,7 +45,7 @@ describe('ListingCard', () => {
 
     expect(
       screen.getByRole('link', {
-        name: 'View details for Modern Photography Studio, $85/hour, Instant Book, rated 4.5 out of 5 from 12 reviews',
+        name: 'View details for Modern Photography Studio, $85 / slot, Instant Book, rated 4.5 out of 5 from 12 reviews',
       }),
     ).toBeInTheDocument()
   })
@@ -59,7 +59,7 @@ describe('ListingCard', () => {
 
     expect(
       screen.getByRole('link', {
-        name: 'View details for Modern Photography Studio, $85/hour, rated 5.0 out of 5 from 1 review',
+        name: 'View details for Modern Photography Studio, $85 / slot, rated 5.0 out of 5 from 1 review',
       }),
     ).toBeInTheDocument()
   })
@@ -73,7 +73,7 @@ describe('ListingCard', () => {
 
     expect(
       screen.getByRole('link', {
-        name: 'View details for Modern Photography Studio, $85/hour, new listing',
+        name: 'View details for Modern Photography Studio, $85 / slot, new listing',
       }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Instant Book')).not.toBeInTheDocument()

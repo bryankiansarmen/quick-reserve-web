@@ -241,7 +241,7 @@ describe('BookingSection Component', () => {
     renderSection({ bookingMode: 'request' })
 
     expect(panel().getByText('$85.00')).toBeInTheDocument()
-    expect(panel().getByText(/\/hour/)).toBeInTheDocument()
+    expect(panel().getByText('/ slot')).toBeInTheDocument()
     expect(panel().getByText("You won't be charged until the host accepts.")).toBeInTheDocument()
     expect(panel().getByText('You can cancel any time before your booking starts.')).toBeInTheDocument()
     expect(mobileBar().getByText('$85.00')).toBeInTheDocument()

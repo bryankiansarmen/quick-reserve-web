@@ -35,10 +35,10 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
     }
   }
 
-  const pricePerHour = (listing.price_cents / 100).toFixed(2)
+  const pricePerSlot = (listing.price_cents / 100).toFixed(2)
   const description =
     listing.description?.slice(0, 160) ||
-    `Book ${listing.title} in ${listing.location} for $${pricePerHour}/hour`
+    `Book ${listing.title} in ${listing.location} for $${pricePerSlot} per slot`
 
   return {
     title: `${listing.title} | Quick Reserve`,
@@ -200,7 +200,7 @@ function StructuredData({
 }) {
   if (!listing) return null
 
-  const pricePerHour = (listing.price_cents / 100).toFixed(2)
+  const pricePerSlot = (listing.price_cents / 100).toFixed(2)
 
   const structuredData = {
     '@context': 'https://schema.org',
@@ -210,7 +210,7 @@ function StructuredData({
     image: listing.images,
     offers: {
       '@type': 'Offer',
-      price: pricePerHour,
+      price: pricePerSlot,
       priceCurrency: 'USD',
       availability: listing.available_slots.length > 0
         ? 'https://schema.org/InStock'
