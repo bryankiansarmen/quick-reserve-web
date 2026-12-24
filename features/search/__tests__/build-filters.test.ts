@@ -59,4 +59,14 @@ describe('buildFilters and searchQuerySchema', () => {
   ])('gives nothing for what the schema would refuse: %j', (input) => {
     expect(buildFilters({ ...EMPTY, ...input })).toBeNull()
   })
+
+  // Venues west of UTC are then still on the previous day
+  it('accepts yesterday in UTC before 12:00 UTC', () => {
+    vi.setSystemTime(new Date('2026-12-24T11:59:00Z'))
+    const built = buildFilters({ ...EMPTY, date: '2026-12-23' })
+
+    expect(built).toMatchObject({ date: '2026-12-23' })
+    expect(searchQuerySchema.parse(built)).toEqual(built)
+    expect(buildFilters({ ...EMPTY, date: '2026-12-22' })).toBeNull()
+  })
 })

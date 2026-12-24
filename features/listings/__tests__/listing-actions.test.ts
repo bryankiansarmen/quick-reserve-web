@@ -60,7 +60,11 @@ describe('listing actions and the time zone', () => {
     const result = await updateListingAction(null, listingForm())
 
     expect(result).toEqual({
-      errors: { time_zone: ['Delete this listing’s slots before changing its time zone.'] },
+      errors: {
+        time_zone: [
+          'Delete this listing’s slots before changing its time zone. If a slot has bookings, create a new listing instead.',
+        ],
+      },
     })
   })
 

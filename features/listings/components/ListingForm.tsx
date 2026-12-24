@@ -179,7 +179,7 @@ export function ListingForm({
         <Field
           id="time_zone"
           label="Time zone"
-          hint="The time zone cannot change while this listing has slots."
+          hint="The time zone cannot change while this listing has slots. If a slot has bookings, create a new listing instead."
           error={errors.time_zone?.[0]}
         >
           <Input name="time_zone" type="text" readOnly value={initialTimeZone} />

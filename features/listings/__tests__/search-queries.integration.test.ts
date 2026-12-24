@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -9,6 +9,7 @@ import {
   seedBooking,
   signUpUser,
 } from '@/tests/helpers/supabase'
+import { toLocalDate } from '@/lib/utils/timezone'
 import { searchListings } from '../queries'
 
 // The query builds its own client; hand it whichever one the test sets.
@@ -167,6 +168,19 @@ describe('searchListings', () => {
       expect(result.data.map((l) => l.id)).toEqual([listing.id])
     })
 
+    it('finds a slot west of UTC under its date at the venue, not its UTC date', async () => {
+      const location = uniqueLocation('west')
+      const listing = await listingAt(location, { time_zone: 'America/New_York' })
+      const day = dayAhead(28)
+      // 02:00 UTC on the day after is the evening of this day in New York
+      await createSlot(seller.client, listing.id, new Date(nextDay(day).getTime() + 2 * HOUR_MS))
+
+      const venueDay = await searchListings({ location, date: isoDate(day) })
+      expect(venueDay.data.map((l) => l.id)).toEqual([listing.id])
+      const utcDay = await searchListings({ location, date: isoDate(nextDay(day)) })
+      expect(utcDay.data).toEqual([])
+    })
+
     it('returns a listing once, counted once, when it has two free slots that day', async () => {
       const location = uniqueLocation('two-slots')
       const listing = await manilaListing(location)
@@ -178,6 +192,52 @@ describe('searchListings', () => {
       const result = await searchListings({ location, date: isoDate(day) })
       expect(result.data.map((l) => l.id)).toEqual([listing.id])
       expect(result.pagination.total).toBe(1)
+    })
+  })
+
+  describe('date filter, slots that have started', () => {
+    const created: string[] = []
+
+    // Slots go with their listing
+    afterEach(async () => {
+      const { error } = await adminClient().from('listings').delete().in('id', created.splice(0))
+      if (error) throw new Error(error.message)
+    })
+
+    /**
+     * A listing in a zone where it is now between 12:00 and 13:00, with one free
+     * slot the given number of hours from now. An hour either way is then the
+     * same day at the venue, whenever the test runs.
+     */
+    async function listingWithSlotFromNow(location: string, hours: number) {
+      const now = new Date()
+      const offset = 12 - now.getUTCHours()
+      // Etc zones are named with the opposite sign: Etc/GMT-8 is UTC+8
+      const timeZone = offset > 0 ? `Etc/GMT-${offset}` : `Etc/GMT+${-offset}`
+      const listing = await listingAt(location, { time_zone: timeZone })
+      created.push(listing.id)
+      const start = new Date(now.getTime() + hours * HOUR_MS)
+      await createSlot(seller.client, listing.id, start, new Date(start.getTime() + HOUR_MS / 2))
+      return { id: listing.id, date: toLocalDate(now, timeZone), slotDate: toLocalDate(start, timeZone) }
+    }
+
+    it('excludes a listing whose only free slot today at the venue has started', async () => {
+      const location = uniqueLocation('started')
+      const { date, slotDate } = await listingWithSlotFromNow(location, -1)
+      expect(slotDate).toBe(date)
+
+      const result = await searchListings({ location, date })
+      expect(result.data).toEqual([])
+      expect(result.pagination.total).toBe(0)
+    })
+
+    it('includes a listing with a free slot later today at the venue', async () => {
+      const location = uniqueLocation('later')
+      const { id, date, slotDate } = await listingWithSlotFromNow(location, 1)
+      expect(slotDate).toBe(date)
+
+      const result = await searchListings({ location, date })
+      expect(result.data.map((l) => l.id)).toEqual([id])
     })
   })
 

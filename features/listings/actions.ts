@@ -22,7 +22,11 @@ function writeErrorState(error: { code?: string; message: string }): ListingActi
   // Raised by the database's time zone check on listings
   if (error.code === 'LST01') {
     return {
-      errors: { time_zone: ['Delete this listing’s slots before changing its time zone.'] },
+      errors: {
+        time_zone: [
+          'Delete this listing’s slots before changing its time zone. If a slot has bookings, create a new listing instead.',
+        ],
+      },
     }
   }
   if (error.code === '22023') {

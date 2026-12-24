@@ -6,7 +6,7 @@ import type { ListingSearchParams } from '../types'
 type MockData = Record<string, unknown>
 
 const chainMethods = [
-  'select', 'eq', 'neq', 'ilike', 'gte', 'lt', 'lte', 'in',
+  'select', 'eq', 'neq', 'ilike', 'gt', 'gte', 'lt', 'lte', 'in',
   'order', 'range', 'limit', 'single', 'maybeSingle',
 ] as const
 type ChainMethodName = (typeof chainMethods)[number]
@@ -290,6 +290,7 @@ describe('searchListings — mocked Supabase', () => {
     )
     expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.is_booked', false)
     expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.local_date', dateString)
+    expect(mockListingsBuilder.gt).toHaveBeenCalledWith('availability_slots.start_time', expect.any(String))
   })
 
   it('does not join slots when there is no date', async () => {

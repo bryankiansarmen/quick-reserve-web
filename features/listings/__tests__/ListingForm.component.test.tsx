@@ -118,7 +118,7 @@ describe('ListingForm time zone, edit mode', () => {
     expect(field).toHaveValue('Asia/Manila')
     expect(field).toHaveAttribute('readonly')
     expect(field).toHaveAccessibleDescription(
-      'The time zone cannot change while this listing has slots.',
+      'The time zone cannot change while this listing has slots. If a slot has bookings, create a new listing instead.',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 

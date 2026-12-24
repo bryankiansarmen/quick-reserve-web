@@ -47,7 +47,7 @@ BEGIN
   SELECT id INTO alice_id FROM auth.users WHERE email = 'alice@example.com';
   SELECT id INTO bob_id   FROM auth.users WHERE email = 'bob@example.com';
 
-  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status)
+  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status, time_zone)
   VALUES (
     alice_id,
     'Sunlit Photography Studio — Downtown',
@@ -56,11 +56,12 @@ BEGIN
     8500,
     'Downtown',
     'instant',
-    'published'
+    'published',
+    'Asia/Manila'
   )
   RETURNING id INTO listing1_id;
 
-  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status)
+  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status, time_zone)
   VALUES (
     alice_id,
     'Cozy Garden Event Space',
@@ -69,11 +70,12 @@ BEGIN
     15000,
     'Midtown',
     'request',
-    'published'
+    'published',
+    'Asia/Manila'
   )
   RETURNING id INTO listing2_id;
 
-  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status)
+  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status, time_zone)
   VALUES (
     bob_id,
     'Modern Kitchen for Cooking Classes',
@@ -82,11 +84,12 @@ BEGIN
     20000,
     'East Side',
     'instant',
-    'published'
+    'published',
+    'Asia/Manila'
   )
   RETURNING id INTO listing3_id;
 
-  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status)
+  INSERT INTO listings (seller_id, title, description, category, price_cents, location, booking_mode, status, time_zone)
   VALUES (
     bob_id,
     'Peaceful Yoga Loft',
@@ -95,36 +98,38 @@ BEGIN
     6000,
     'West End',
     'request',
-    'published'
+    'published',
+    'Asia/Manila'
   )
   RETURNING id INTO listing4_id;
 
   -- Availability slots: 6–10 future slots per listing at 1–3 hour intervals -----
+  -- Times are venue times, so they are built in the listings' zone.
 
   -- Listing 1: Photography Studio (Alice) — 10 slots
   FOR i IN 0..9 LOOP
-    slot_start := date_trunc('day', now()) + interval '1 day' * (i + 1) + time '09:00';
+    slot_start := (date_trunc('day', now() at time zone 'Asia/Manila') + interval '1 day' * (i + 1) + time '09:00') at time zone 'Asia/Manila';
     INSERT INTO availability_slots (listing_id, start_time, end_time, is_booked)
     VALUES (listing1_id, slot_start, slot_start + interval '2 hours', i < 3);
   END LOOP;
 
   -- Listing 2: Garden Event Space (Alice) — 6 half-day slots
   FOR i IN 0..5 LOOP
-    slot_start := date_trunc('day', now()) + interval '1 day' * (i + 2) + time '10:00';
+    slot_start := (date_trunc('day', now() at time zone 'Asia/Manila') + interval '1 day' * (i + 2) + time '10:00') at time zone 'Asia/Manila';
     INSERT INTO availability_slots (listing_id, start_time, end_time, is_booked)
     VALUES (listing2_id, slot_start, slot_start + interval '4 hours', i < 2);
   END LOOP;
 
   -- Listing 3: Cooking Kitchen (Bob) — 8 slots
   FOR i IN 0..7 LOOP
-    slot_start := date_trunc('day', now()) + interval '1 day' * (i + 1) + time '14:00';
+    slot_start := (date_trunc('day', now() at time zone 'Asia/Manila') + interval '1 day' * (i + 1) + time '14:00') at time zone 'Asia/Manila';
     INSERT INTO availability_slots (listing_id, start_time, end_time, is_booked)
     VALUES (listing3_id, slot_start, slot_start + interval '3 hours', i < 2);
   END LOOP;
 
   -- Listing 4: Yoga Loft (Bob) — 8 slots
   FOR i IN 0..7 LOOP
-    slot_start := date_trunc('day', now()) + interval '1 day' * (i + 1) + time '07:00';
+    slot_start := (date_trunc('day', now() at time zone 'Asia/Manila') + interval '1 day' * (i + 1) + time '07:00') at time zone 'Asia/Manila';
     INSERT INTO availability_slots (listing_id, start_time, end_time, is_booked)
     VALUES (listing4_id, slot_start, slot_start + interval '1.5 hours', i < 2);
   END LOOP;

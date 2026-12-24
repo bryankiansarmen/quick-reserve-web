@@ -250,6 +250,18 @@ describe('AvailabilityCalendar Component', () => {
   })
 
   describe('selectable mode', () => {
+    it('shows a chip time at the venue', () => {
+      render(
+        <AvailabilityCalendar
+          timeZone="Asia/Manila"
+          slots={[createSlot('2026-12-27T23:00:00Z', '2026-12-28T00:00:00Z')]}
+          onSlotSelect={vi.fn()}
+        />,
+      )
+
+      expect(screen.getByRole('radio')).toHaveTextContent('7:00 AM - 8:00 AM')
+    })
+
     function slot(id: string, start: string, end: string, isBooked = false): AvailabilitySlot {
       return {
         id,
