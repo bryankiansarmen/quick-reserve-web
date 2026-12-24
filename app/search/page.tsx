@@ -6,6 +6,7 @@ import type { ListingSearchParams, PaginatedListingsResponse } from '@/features/
 import { SearchPageClient } from '@/features/search/components/SearchPageClient'
 import { SEARCH_DEFAULTS } from '@/lib/constants/listings'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { SITE_URL } from '@/lib/constants/site'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
     description:
       'Browse bookable spaces for your next project',
     type: 'website',
-    url: 'https://quickreserve.com/search',
+    url: `${SITE_URL}/search`,
   },
   twitter: {
     card: 'summary_large_image',
@@ -160,15 +161,15 @@ function StructuredData({
     name: 'Search Venues | Quick Reserve',
     description:
       'Browse bookable photography studios, event venues, meeting rooms, and activity spaces',
-    url: 'https://quickreserve.com/search',
+    url: `${SITE_URL}/search`,
     itemListElement: results.data.map((listing, index) => ({
       '@type': 'ListItem',
       position: index + 1,
       item: {
         '@type': 'Product',
-        '@id': `https://quickreserve.com/listings/${listing.id}`,
+        '@id': `${SITE_URL}/listings/${listing.id}`,
         name: listing.title,
-        url: `https://quickreserve.com/listings/${listing.id}`,
+        url: `${SITE_URL}/listings/${listing.id}`,
         description: listing.title,
         offers: {
           '@type': 'Offer',

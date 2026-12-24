@@ -194,7 +194,8 @@ describe('BookingCard Component', () => {
 
     rerender(<BookingCard booking={makeBooking({ status: 'confirmed' })} />)
 
-    expect(screen.getByText('Confirmed')).toBeInTheDocument()
+    // The cancel action can still be finishing, which delays this render.
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('There is no automatic refund')

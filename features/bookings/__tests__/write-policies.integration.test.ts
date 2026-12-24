@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import {
   adminClient,
+  anonClient,
   createListing,
   createSlot,
   seedBooking,
@@ -222,5 +224,34 @@ describe('listing-images storage', () => {
     // The own-folder upload proves the refusal is about the folder.
     expect(own.error).toBeNull()
     expect(foreign.error).not.toBeNull()
+  })
+})
+
+describe('table access', () => {
+  it.each(['profiles', 'listings', 'reviews'])(
+    'a visitor who is not signed in cannot write to %s',
+    async (table) => {
+      const { error } = await anonClient().from(table).delete().eq('id', randomUUID())
+      expect(error?.code).toBe('42501')
+    },
+  )
+
+  it.each(['profiles', 'listings', 'reviews', 'published_listings_with_rating'])(
+    'a visitor who is not signed in can read %s',
+    async (table) => {
+      const { error } = await anonClient().from(table).select('id').limit(1)
+      expect(error).toBeNull()
+    },
+  )
+
+  it('a signed-in user cannot change or delete reviews', async () => {
+    const { client } = await newUser('wp-reviewer')
+    const id = randomUUID()
+
+    const update = await client.from('reviews').update({ rating: 1 }).eq('id', id)
+    const remove = await client.from('reviews').delete().eq('id', id)
+
+    expect(update.error?.code).toBe('42501')
+    expect(remove.error?.code).toBe('42501')
   })
 })
