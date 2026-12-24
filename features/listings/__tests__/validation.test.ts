@@ -10,12 +10,25 @@ const validPayload = {
   price_cents: 5000,
   location: 'Test City',
   booking_mode: 'instant' as const,
+  time_zone: 'Asia/Manila',
 }
 
 describe('listingSchema', () => {
   it('accepts a fully valid payload', () => {
     const result = listingSchema.safeParse(validPayload)
     expect(result.success).toBe(true)
+  })
+
+  it.each([undefined, null, '', 'Not/AZone', '+08:00', '-05:00'])('rejects the time zone %s', (time_zone) => {
+    const result = listingSchema.safeParse({ ...validPayload, time_zone })
+    expect(result.error?.flatten().fieldErrors.time_zone).toEqual([
+      'Please select a valid time zone',
+    ])
+  })
+
+  it.each(['Asia/Manila', 'Asia/Kolkata', 'Asia/Calcutta', 'Etc/GMT-8'])('accepts the time zone %s', (time_zone) => {
+    const result = listingSchema.safeParse({ ...validPayload, time_zone })
+    expect(result.data?.time_zone).toBe(time_zone)
   })
 
   it('accepts a payload without optional description', () => {

@@ -1,5 +1,6 @@
 import { requireSeller } from '@/lib/auth/session'
 import { ListingForm } from '@/features/listings/components/ListingForm'
+import { listTimeZones } from '@/lib/utils/timezone'
 
 export const metadata = {
   title: 'Create Listing | Quick Reserve',
@@ -21,7 +22,7 @@ export default async function NewListingPage() {
       </header>
 
       <section className="rounded-2xl border border-default bg-surface p-8 shadow-sm">
-        <ListingForm />
+        <ListingForm timeZones={listTimeZones()} />
       </section>
     </div>
   )

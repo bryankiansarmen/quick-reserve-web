@@ -102,7 +102,7 @@ describe('getSellerEarnings', () => {
     const { user: buyer } = await signUpUser('earn-scoping-buyer')
     createdUserIds.push(seller.id, buyer.id)
 
-    const listing1 = await createListing(sellerClient, seller.id)
+    const listing1 = await createListing(sellerClient, seller.id, { time_zone: 'America/New_York' })
     const listing2 = await createListing(sellerClient, seller.id, { title: 'Second Listing' })
     const slot1 = await createSlot(sellerClient, listing1.id, futureTime(1, 0))
     const slot2 = await createSlot(sellerClient, listing2.id, futureTime(1, 0))
@@ -121,6 +121,8 @@ describe('getSellerEarnings', () => {
     })
 
     const result = await getSellerEarnings(sellerClient, seller.id)
+
+    expect(result.bookings.map((b) => b.listing.time_zone)).toContain('America/New_York')
 
     expect(result.bookings).toHaveLength(2)
     expect(result.bookings.map((b) => b.id)).toContain(ownBooking1.id)

@@ -1,36 +1,35 @@
 /**
  * Time and date formatting utilities for display throughout the app.
+ * Times are shown in the venue's zone, so that the server and every browser
+ * render the same text.
  */
+
+import { formatZoneLabel, toLocalDate } from './timezone'
+
+/**
+ * Format an instant in en-US. Some ICU versions put a narrow no-break space
+ * before AM and PM, which would differ between server and browser.
+ */
+function format(at: string, timeZone: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat('en-US', { ...options, timeZone })
+    .format(new Date(at))
+    .replace(/\u202f/g, ' ')
+}
+
+const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
 
 /**
  * Format a time range into a human-readable string.
- * Example: "9:00 AM - 12:00 PM" or "14:30 - 16:30" (24h format)
+ * Example: "9:00 AM - 12:00 PM"
  *
  * @param startTime ISO 8601 timestamp (UTC)
  * @param endTime ISO 8601 timestamp (UTC)
- * @param locale Browser locale string (defaults to 'en-US')
+ * @param timeZone IANA time zone of the venue
  * @returns Formatted time range string
  */
-export function formatTimeRange(
-  startTime: string,
-  endTime: string,
-  locale = 'en-US',
-): string {
+export function formatTimeRange(startTime: string, endTime: string, timeZone: string): string {
   try {
-    const start = new Date(startTime)
-    const end = new Date(endTime)
-
-    // Format times using Intl.DateTimeFormat for locale awareness
-    const timeFormatter = new Intl.DateTimeFormat(locale, {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: locale === 'en-US', // 12-hour for US, 24-hour for others
-    })
-
-    const startStr = timeFormatter.format(start)
-    const endStr = timeFormatter.format(end)
-
-    return `${startStr} - ${endStr}`
+    return `${format(startTime, timeZone, TIME)} - ${format(endTime, timeZone, TIME)}`
   } catch (error) {
     console.error('[formatTimeRange] Error formatting times:', error)
     return 'Time not available'
@@ -38,35 +37,16 @@ export function formatTimeRange(
 }
 
 /**
- * Format a date for display in the availability calendar.
- * Example: "Monday, July 28" or "Mo, 28 Jul" (condensed)
+ * Format a date for display.
+ * Example: "Monday, July 28"
  *
- * @param dateStr ISO date string (YYYY-MM-DD or full ISO timestamp)
- * @param format 'long' | 'short' (default: 'long')
- * @param locale Browser locale string (defaults to 'en-US')
+ * @param at ISO 8601 timestamp
+ * @param timeZone IANA time zone of the venue
  * @returns Formatted date string
  */
-export function formatAvailabilityDate(
-  dateStr: string,
-  format: 'long' | 'short' = 'long',
-  locale = 'en-US',
-): string {
+export function formatAvailabilityDate(at: string, timeZone: string): string {
   try {
-    const date = new Date(dateStr)
-
-    if (format === 'long') {
-      return new Intl.DateTimeFormat(locale, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-      }).format(date)
-    } else {
-      return new Intl.DateTimeFormat(locale, {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-      }).format(date)
-    }
+    return format(at, timeZone, { weekday: 'long', month: 'long', day: 'numeric' })
   } catch (error) {
     console.error('[formatAvailabilityDate] Error formatting date:', error)
     return 'Date not available'
@@ -75,23 +55,16 @@ export function formatAvailabilityDate(
 
 /**
  * Format a single moment, such as a deadline, with its date, time and time zone.
- * Example: "Monday, July 28 at 9:00 AM UTC"
+ * Example: "Monday, July 28 at 9:00 AM GMT+8"
  *
- * @param isoTime ISO 8601 timestamp
- * @param locale Browser locale string (defaults to 'en-US')
+ * @param at ISO 8601 timestamp
+ * @param timeZone IANA time zone of the venue
  * @returns Formatted date and time string
  */
-export function formatDateTime(isoTime: string, locale = 'en-US'): string {
+export function formatDateTime(at: string, timeZone: string): string {
   try {
-    const date = new Date(isoTime)
-    const time = new Intl.DateTimeFormat(locale, {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: locale === 'en-US',
-      timeZoneName: 'short',
-    }).format(date)
-
-    return `${formatAvailabilityDate(isoTime, 'long', locale)} at ${time}`
+    const time = format(at, timeZone, TIME)
+    return `${formatAvailabilityDate(at, timeZone)} at ${time} ${formatZoneLabel(timeZone, at)}`
   } catch (error) {
     console.error('[formatDateTime] Error formatting date and time:', error)
     return 'Date not available'
@@ -99,20 +72,20 @@ export function formatDateTime(isoTime: string, locale = 'en-US'): string {
 }
 
 /**
- * Group slots by date (YYYY-MM-DD).
+ * Group slots by their date at the venue (YYYY-MM-DD).
  * Returns a Map of date strings to arrays of slots on that date.
  *
  * @param slots Array of availability slots
+ * @param timeZone IANA time zone of the venue
  * @returns Map of date strings to slot arrays, sorted chronologically
  */
 export function groupSlotsByDate<
   T extends { start_time: string; end_time: string; id: string; is_booked: boolean },
->(slots: T[]): Map<string, T[]> {
+>(slots: T[], timeZone: string): Map<string, T[]> {
   const grouped = new Map<string, T[]>()
 
   for (const slot of slots) {
-    // Extract just the date part (YYYY-MM-DD)
-    const dateStr = slot.start_time.split('T')[0]
+    const dateStr = toLocalDate(slot.start_time, timeZone)
 
     if (!grouped.has(dateStr)) {
       grouped.set(dateStr, [])
@@ -139,30 +112,29 @@ export function formatDuration(startTime: string, endTime: string): string {
 }
 
 /**
- * Format a slot as date plus time range using the browser locale.
- * Examples:
- *   US: "Mon, Jan 15, 2026 • 2:00 PM – 4:00 PM"
- *   UK: "Mon, 15 Jan 2026 • 14:00 – 16:00"
- * Uses undefined locale to respect the browser's locale preference.
+ * Format a slot as date plus time range.
+ * Example: "Mon, Jan 15, 2026 • 2:00 PM – 4:00 PM"
  */
-export function formatSlotRange(startTime: string, endTime: string): string {
-  const start = new Date(startTime)
-  const end = new Date(endTime)
-
-  const dateFormatter = new Intl.DateTimeFormat(undefined, {
+export function formatSlotRange(startTime: string, endTime: string, timeZone: string): string {
+  const date = format(startTime, timeZone, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
   })
 
-  const timeFormatter = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true, // Adapts to locale (becomes 24h where appropriate)
-  })
+  return `${date} • ${format(startTime, timeZone, TIME)} – ${format(endTime, timeZone, TIME)}`
+}
 
-  return `${dateFormatter.format(start)} • ${timeFormatter.format(start)} – ${timeFormatter.format(end)}`
+/**
+ * Format a slot briefly, for places with little room.
+ * Example: "Mon, Jan 15 · 2:00 PM – 4:00 PM GMT+8"
+ */
+export function formatSlotSummary(startTime: string, endTime: string, timeZone: string): string {
+  const date = format(startTime, timeZone, { weekday: 'short', month: 'short', day: 'numeric' })
+  const times = `${format(startTime, timeZone, TIME)} – ${format(endTime, timeZone, TIME)}`
+
+  return `${date} · ${times} ${formatZoneLabel(timeZone, startTime)}`
 }
 
 /**
@@ -182,9 +154,11 @@ export function isRealCalendarDate(dateStr: string): boolean {
 }
 
 /**
- * True when a YYYY-MM-DD day is before today's UTC day. Search dates are UTC
- * days, so this does not depend on the machine's time zone.
+ * True when a YYYY-MM-DD day has ended in every time zone. Venues are in
+ * different zones, so a search date is refused only when it is past for all of
+ * them. This does not depend on the machine's time zone.
  */
-export function isPastUtcDay(dateStr: string): boolean {
-  return dateStr < new Date().toISOString().slice(0, 10)
+export function isPastDayEverywhere(dateStr: string): boolean {
+  // UTC-12 is the last zone to finish a day
+  return dateStr < new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10)
 }

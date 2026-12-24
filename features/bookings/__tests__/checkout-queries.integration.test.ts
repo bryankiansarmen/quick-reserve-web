@@ -119,7 +119,7 @@ describe('getCheckoutBooking', () => {
     const { client: buyerClient, user: buyer } = await signUpBuyer('denorm')
     createdUserIds.push(seller.id, buyer.id)
 
-    const listing = await createListing(sellerClient, seller.id)
+    const listing = await createListing(sellerClient, seller.id, { time_zone: 'America/New_York' })
     const slot = await createSlot(sellerClient, listing.id)
     const booking = await createBooking({
       listing_id: listing.id,
@@ -145,6 +145,7 @@ describe('getCheckoutBooking', () => {
     expect(result!.listing.id).toBe(listing.id)
     expect(result!.listing.title).toBe(listing.title)
     expect(result!.listing.booking_mode).toBe('instant')
+    expect(result!.listing.time_zone).toBe('America/New_York')
     // First image from the array is selected for the summary
     expect(result!.listing.image).toBe('https://example.com/photo-1.jpg')
     expect(result!.slot.id).toBe(slot.id)

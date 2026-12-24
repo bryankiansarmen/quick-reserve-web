@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "availability_slots": {
                   Row: {
-                    "created_at": string,"end_time": string,"id": string,"is_booked": boolean,"listing_id": string,"start_time": string,"updated_at": string
+                    "created_at": string,"end_time": string,"id": string,"is_booked": boolean,"listing_id": string,"local_date": string | null,"start_time": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"end_time": string,"id"?: string,"is_booked"?: boolean,"listing_id": string,"start_time": string,"updated_at"?: string
+                    "created_at"?: string,"end_time": string,"id"?: string,"is_booked"?: boolean,"listing_id": string,"local_date"?: string | null,"start_time": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"end_time"?: string,"id"?: string,"is_booked"?: boolean,"listing_id"?: string,"start_time"?: string,"updated_at"?: string
+                    "created_at"?: string,"end_time"?: string,"id"?: string,"is_booked"?: boolean,"listing_id"?: string,"local_date"?: string | null,"start_time"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -89,14 +89,14 @@ isOneToOne: false
                   ]
                 },"listings": {
                   Row: {
-                    "booking_mode": string,"category": string,"created_at": string,"description": string | null,"id": string,"images": (string)[] | null,"lat": number | null,"lng": number | null,"location": string,"price_cents": number,"seller_id": string,"status": string,"title": string,"updated_at": string
+                    "booking_mode": string,"category": string,"created_at": string,"description": string | null,"id": string,"images": (string)[] | null,"lat": number | null,"lng": number | null,"location": string,"price_cents": number,"seller_id": string,"status": string,"time_zone": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "booking_mode"?: string,"category": string,"created_at"?: string,"description"?: string | null,"id"?: string,"images"?: (string)[] | null,"lat"?: number | null,"lng"?: number | null,"location": string,"price_cents": number,"seller_id": string,"status"?: string,"title": string,"updated_at"?: string
+                    "booking_mode"?: string,"category": string,"created_at"?: string,"description"?: string | null,"id"?: string,"images"?: (string)[] | null,"lat"?: number | null,"lng"?: number | null,"location": string,"price_cents": number,"seller_id": string,"status"?: string,"time_zone"?: string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "booking_mode"?: string,"category"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"images"?: (string)[] | null,"lat"?: number | null,"lng"?: number | null,"location"?: string,"price_cents"?: number,"seller_id"?: string,"status"?: string,"title"?: string,"updated_at"?: string
+                    "booking_mode"?: string,"category"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"images"?: (string)[] | null,"lat"?: number | null,"lng"?: number | null,"location"?: string,"price_cents"?: number,"seller_id"?: string,"status"?: string,"time_zone"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

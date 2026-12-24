@@ -4,6 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { TimeZoneNote } from '@/components/ui/TimeZoneNote'
 import { formatTimeRange, formatAvailabilityDate, groupSlotsByDate } from '@/lib/utils/time'
 import type { AvailabilitySlot } from '../types'
 
@@ -12,6 +13,7 @@ const INITIAL_DATE_COUNT = 5
 
 interface AvailabilityCalendarProps {
   slots: AvailabilitySlot[]
+  timeZone: string // The listing's zone, which all times are shown in
   totalSlots?: number // Total slots for this listing (booked + available)
   selectedSlotId?: string | null // ID of the currently selected slot
   onSlotSelect?: (slotId: string) => void // Called when an available slot is chosen
@@ -31,6 +33,7 @@ interface AvailabilityCalendarProps {
  */
 export function AvailabilityCalendar({
   slots,
+  timeZone,
   totalSlots = 0,
   selectedSlotId = null,
   onSlotSelect,
@@ -42,7 +45,7 @@ export function AvailabilityCalendar({
   if (!slots || slots.length === 0) {
     return (
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-fg">Availability</h2>
+        <AvailabilityHeading timeZone={timeZone} times={[]} />
         <div className="rounded-2xl border border-default bg-surface-muted p-8 text-center">
           <p className="text-fg-muted">
             {totalSlots > 0
@@ -54,20 +57,23 @@ export function AvailabilityCalendar({
     )
   }
 
-  const dateEntries = Array.from(groupSlotsByDate(slots).entries())
+  const dateEntries = Array.from(groupSlotsByDate(slots, timeZone).entries())
   const visibleEntries = showAll ? dateEntries : dateEntries.slice(0, INITIAL_DATE_COUNT)
   const hiddenCount = dateEntries.length - visibleEntries.length
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold text-fg">Availability</h2>
+      <AvailabilityHeading
+        timeZone={timeZone}
+        times={visibleEntries.flatMap(([, dateSlots]) => dateSlots.map(slot => slot.start_time))}
+      />
 
       <div className={onSlotSelect ? 'space-y-6' : 'space-y-4'}>
         {visibleEntries.map(([dateStr, dateSlots], index) => {
           const headingId = headingIdFor(index)
           // The first revealed heading receives focus after "Show more dates".
           const headingTabIndex = index === INITIAL_DATE_COUNT ? -1 : undefined
-          const dateLabel = formatAvailabilityDate(dateStr, 'long')
+          const dateLabel = formatAvailabilityDate(dateSlots[0].start_time, timeZone)
 
           if (onSlotSelect) {
             return (
@@ -82,6 +88,7 @@ export function AvailabilityCalendar({
                 <SlotRadioGroup
                   labelledBy={headingId}
                   slots={dateSlots}
+                  timeZone={timeZone}
                   selectedSlotId={selectedSlotId}
                   onSlotSelect={onSlotSelect}
                 />
@@ -94,6 +101,7 @@ export function AvailabilityCalendar({
               key={dateStr}
               dateLabel={dateLabel}
               slots={dateSlots}
+              timeZone={timeZone}
               headingId={headingId}
               headingTabIndex={headingTabIndex}
             />
@@ -118,14 +126,25 @@ export function AvailabilityCalendar({
   )
 }
 
+function AvailabilityHeading({ timeZone, times }: { timeZone: string; times: string[] }) {
+  return (
+    <div className="space-y-1">
+      <h2 className="text-xl font-semibold text-fg">Availability</h2>
+      <TimeZoneNote timeZone={timeZone} times={times} />
+    </div>
+  )
+}
+
 function SlotRadioGroup({
   labelledBy,
   slots,
+  timeZone,
   selectedSlotId,
   onSlotSelect,
 }: {
   labelledBy: string
   slots: AvailabilitySlot[]
+  timeZone: string
   selectedSlotId: string | null
   onSlotSelect: (slotId: string) => void
 }) {
@@ -179,7 +198,7 @@ function SlotRadioGroup({
     >
       {slots.map(slot => {
         const isSelected = !slot.is_booked && slot.id === selectedSlotId
-        const timeRange = formatTimeRange(slot.start_time, slot.end_time)
+        const timeRange = formatTimeRange(slot.start_time, slot.end_time, timeZone)
 
         const stateClasses = slot.is_booked
           ? 'cursor-not-allowed border-dashed border-default bg-surface text-fg-muted'
@@ -228,11 +247,13 @@ function SlotRadioGroup({
 function ReadOnlyDate({
   dateLabel,
   slots,
+  timeZone,
   headingId,
   headingTabIndex,
 }: {
   dateLabel: string
   slots: AvailabilitySlot[]
+  timeZone: string
   headingId: string
   headingTabIndex?: number
 }) {
@@ -256,7 +277,7 @@ function ReadOnlyDate({
             }`}
           >
             <span className={`font-medium ${slot.is_booked ? 'text-fg-muted line-through' : 'text-fg'}`}>
-              {formatTimeRange(slot.start_time, slot.end_time)}
+              {formatTimeRange(slot.start_time, slot.end_time, timeZone)}
             </span>
             <span
               className={`rounded-full px-3 py-1 text-xs font-medium ${

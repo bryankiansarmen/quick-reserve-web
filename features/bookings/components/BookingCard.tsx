@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { formatPrice } from '@/lib/utils/currency'
 import { formatAvailabilityDate, formatDateTime, formatTimeRange } from '@/lib/utils/time'
+import { formatZoneLabel } from '@/lib/utils/timezone'
 import { isAllowedImageSrc } from '@/lib/utils/image'
 import { ReviewButton } from '@/features/reviews/components/ReviewButton'
 import { CancelBookingButton } from './CancelBookingButton'
@@ -29,7 +30,7 @@ export function BookingCard({ booking }: BookingCardProps) {
       <p className="text-sm text-fg-muted">
         {booking.accepted_at
           ? 'Host accepted. Confirming your payment…'
-          : `Waiting for host · answer by ${formatDateTime(booking.respond_by)}`}
+          : `Waiting for host · answer by ${formatDateTime(booking.respond_by, listing.time_zone)}`}
       </p>
     ) : status === 'pending' ? (
       <Link
@@ -92,13 +93,14 @@ export function BookingCard({ booking }: BookingCardProps) {
             <div className="flex items-center gap-2">
               <dt className="sr-only">Date</dt>
               <dd className="font-medium text-fg">
-                {formatAvailabilityDate(slot.start_time)}
+                {formatAvailabilityDate(slot.start_time, listing.time_zone)}
               </dd>
             </div>
             <div className="flex items-center gap-2">
               <dt className="sr-only">Time</dt>
               <dd className="text-fg-muted">
-                {formatTimeRange(slot.start_time, slot.end_time)}
+                {formatTimeRange(slot.start_time, slot.end_time, listing.time_zone)}{' '}
+                {formatZoneLabel(listing.time_zone, slot.start_time)}
               </dd>
             </div>
           </dl>

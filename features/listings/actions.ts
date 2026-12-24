@@ -5,12 +5,35 @@ import { revalidatePath, updateTag } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { dollarsToCents } from '@/lib/utils/currency'
 import { HOMEPAGE_LISTINGS_TAG } from '@/lib/constants/listings'
-import { listingSchema, getPublishValidationErrors } from './validation'
+import {
+  listingSchema,
+  getPublishValidationErrors,
+  INVALID_TIME_ZONE_MESSAGE,
+} from './validation'
 
 export type ListingActionState = {
   errors?: Partial<Record<string, string[]>>
   generalError?: string
   success?: boolean
+}
+
+/** Turn a failed insert or update into form state. */
+function writeErrorState(error: { code?: string; message: string }): ListingActionState {
+  // Raised by the database's time zone check on listings
+  if (error.code === 'LST01') {
+    return {
+      errors: {
+        time_zone: [
+          'Delete this listing’s slots before changing its time zone. If a slot has bookings, create a new listing instead.',
+        ],
+      },
+    }
+  }
+  if (error.code === '22023') {
+    return { errors: { time_zone: [INVALID_TIME_ZONE_MESSAGE] } }
+  }
+
+  return { generalError: error.message }
 }
 
 /**
@@ -28,6 +51,7 @@ function parseListingForm(formData: FormData): ReturnType<typeof listingSchema.s
     category: formData.get('category'),
     price_cents: price_cents ?? NaN,
     location: formData.get('location'),
+    time_zone: formData.get('time_zone'),
     booking_mode: formData.get('booking_mode'),
     images: rawImages,
   })
@@ -66,7 +90,7 @@ export async function createListingAction(
   })
 
   if (insertError) {
-    return { generalError: insertError.message }
+    return writeErrorState(insertError)
   }
 
   updateTag(HOMEPAGE_LISTINGS_TAG)
@@ -112,7 +136,7 @@ export async function updateListingAction(
     .eq('seller_id', user.id)
 
   if (updateError) {
-    return { generalError: updateError.message }
+    return writeErrorState(updateError)
   }
 
   updateTag(HOMEPAGE_LISTINGS_TAG)

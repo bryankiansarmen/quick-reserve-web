@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { requireUser } from '@/lib/auth/session'
 import { ListingForm } from '@/features/listings/components/ListingForm'
+import { listTimeZones } from '@/lib/utils/timezone'
 
 import { type ListingCategory, BOOKING_MODES } from '@/lib/constants/listings'
 
@@ -23,7 +24,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
   // booking, so the owner check below is what keeps everyone else out.
   const { data: listing, error } = await supabase
     .from('listings')
-    .select('id, title, description, category, price_cents, location, booking_mode, status, seller_id, images')
+    .select('id, title, description, category, price_cents, location, booking_mode, status, seller_id, images, time_zone')
     .eq('id', id)
     .single()
 
@@ -36,6 +37,11 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
   if (listing.seller_id !== user.id) {
     notFound()
   }
+
+  const { count: slotsCount } = await supabase
+    .from('availability_slots')
+    .select('*', { count: 'exact', head: true })
+    .eq('listing_id', listing.id)
 
   return (
     <div className="space-y-6">
@@ -51,6 +57,8 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
       <section className="rounded-2xl border border-default bg-surface p-8 shadow-sm">
         <ListingForm
           listingId={listing.id}
+          timeZones={listTimeZones()}
+          timeZoneLocked={!!slotsCount}
           initialData={{
             title: listing.title,
             description: listing.description ?? undefined,
@@ -59,6 +67,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
             location: listing.location,
             booking_mode: listing.booking_mode as (typeof BOOKING_MODES)[number],
             images: listing.images ?? undefined,
+            time_zone: listing.time_zone,
           }}
         />
       </section>

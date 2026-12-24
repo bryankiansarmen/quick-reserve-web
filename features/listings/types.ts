@@ -73,6 +73,8 @@ export interface ListingDetail {
   category: string
   price_cents: number
   location: string
+  /** IANA time zone of the venue, which slot times are shown in. */
+  time_zone: string
   lat: number | null
   lng: number | null
   images: string[]

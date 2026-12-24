@@ -43,6 +43,7 @@ export interface CheckoutBooking {
     id: string
     title: string
     image: string | null
+    time_zone: string
     booking_mode: 'instant' | 'request'
     /** A buyer can read the listing of their booking even once it is unpublished. */
     status: 'draft' | 'published' | 'archived'
@@ -73,6 +74,7 @@ export interface BuyerBookingListItem {
     title: string
     location: string
     image: string | null
+    time_zone: string
   }
   slot: {
     start_time: string
@@ -108,6 +110,7 @@ export interface SellerBookingListItem {
     title: string
     location: string
     image: string | null
+    time_zone: string
   }
   slot: {
     start_time: string
@@ -136,6 +139,7 @@ export interface SellerEarningsBooking {
     title: string
     location: string
     image: string | null
+    time_zone: string
   }
   slot: {
     start_time: string

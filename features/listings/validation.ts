@@ -5,7 +5,10 @@ import {
   LISTING_SORTS,
   SEARCH_DEFAULTS,
 } from '@/lib/constants/listings'
-import { isRealCalendarDate, isPastUtcDay } from '@/lib/utils/time'
+import { isRealCalendarDate, isPastDayEverywhere } from '@/lib/utils/time'
+import { isSupportedTimeZone } from '@/lib/utils/timezone'
+
+export const INVALID_TIME_ZONE_MESSAGE = 'Please select a valid time zone'
 
 /**
  * Zod schema for the create/edit listing form.
@@ -38,6 +41,10 @@ export const listingSchema = z.object({
     .positive('Price must be greater than 0'),
 
   location: z.string().min(1, 'Location is required'),
+
+  time_zone: z
+    .string({ message: INVALID_TIME_ZONE_MESSAGE })
+    .refine(isSupportedTimeZone, { message: INVALID_TIME_ZONE_MESSAGE }),
 
   booking_mode: z.enum(BOOKING_MODES, {
     message: 'Please select a booking mode',
@@ -125,7 +132,7 @@ export const searchQuerySchema = z.object({
   maxPrice: z.coerce.number().int('Price must be an integer').nonnegative('Price cannot be negative').optional(),
   date: z.string()
     .refine(isRealCalendarDate, { message: 'Date must be in YYYY-MM-DD format' })
-    .refine((dateStr) => !isPastUtcDay(dateStr), { message: 'Date cannot be in the past' })
+    .refine((dateStr) => !isPastDayEverywhere(dateStr), { message: 'Date cannot be in the past' })
     .optional(),
   page: z.coerce.number().int('Page must be an integer').positive('Page must be at least 1').default(SEARCH_DEFAULTS.page),
   pageSize: z.coerce.number().int('Page size must be an integer').positive('Page size must be at least 1').max(50, 'Page size cannot exceed 50').default(SEARCH_DEFAULTS.pageSize),

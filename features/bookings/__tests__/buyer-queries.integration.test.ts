@@ -128,7 +128,7 @@ describe('getBuyerBookings', () => {
     const { user: buyer2 } = await signUpBuyer('scoping-other')
     createdUserIds.push(seller.id, buyer1.id, buyer2.id)
 
-    const listing1 = await createListing(sellerClient, seller.id)
+    const listing1 = await createListing(sellerClient, seller.id, { time_zone: 'America/New_York' })
     const listing2 = await createListing(sellerClient, seller.id, { title: 'Second Listing' })
 
     const slot1 = await createSlot(sellerClient, listing1.id, futureTime(1, 0))
@@ -152,6 +152,8 @@ describe('getBuyerBookings', () => {
     })
 
     const result = await getBuyerBookings(buyer1Client, buyer1.id)
+    const items = [...result.upcoming, ...result.past]
+    expect(items.map((b) => b.listing.time_zone)).toContain('America/New_York')
 
     const allIds = [...result.upcoming, ...result.past].map((b) => b.id)
     expect(allIds).toHaveLength(2)

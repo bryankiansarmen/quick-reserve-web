@@ -146,6 +146,7 @@ export async function getCheckoutBooking(
         images,
         booking_mode,
         status,
+        time_zone,
         seller:profiles(
           full_name
         )
@@ -184,6 +185,7 @@ export async function getCheckoutBooking(
     listing: {
       id: listing.id,
       title: listing.title,
+      time_zone: listing.time_zone,
       image: Array.isArray(listing.images) && listing.images.length > 0
         ? listing.images[0]
         : null,
@@ -239,7 +241,8 @@ export async function getBuyerBookings(
         id,
         title,
         location,
-        images
+        images,
+        time_zone
       ),
       reviews(id)
     `,
@@ -287,6 +290,7 @@ export async function getBuyerBookings(
         id: listing.id,
         title: listing.title,
         location: listing.location,
+        time_zone: listing.time_zone,
         image:
           Array.isArray(listing.images) && listing.images.length > 0
             ? listing.images[0]
@@ -393,7 +397,8 @@ export async function getSellerBookings(
         id,
         title,
         location,
-        images
+        images,
+        time_zone
       ),
       buyer:profiles(
         full_name
@@ -436,6 +441,7 @@ export async function getSellerBookings(
         id: listing.id,
         title: listing.title,
         location: listing.location,
+        time_zone: listing.time_zone,
         image:
           Array.isArray(listing.images) && listing.images.length > 0
             ? listing.images[0]
@@ -507,7 +513,8 @@ export async function getSellerEarnings(
         id,
         title,
         location,
-        images
+        images,
+        time_zone
       ),
       buyer:profiles(
         full_name
@@ -547,6 +554,7 @@ export async function getSellerEarnings(
         id: listing.id,
         title: listing.title,
         location: listing.location,
+        time_zone: listing.time_zone,
         image:
           Array.isArray(listing.images) && listing.images.length > 0
             ? listing.images[0]

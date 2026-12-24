@@ -39,6 +39,7 @@ function renderSection(overrides: Partial<Parameters<typeof BookingSection>[0]> 
       slots={availableSlots}
       isAuthenticated={true}
       priceCents={8500}
+      timeZone="Asia/Manila"
       {...overrides}
     />,
   )
@@ -91,7 +92,9 @@ describe('BookingSection Component', () => {
     renderSection()
     fireEvent.click(freeSlotRadios()[0])
 
-    expect(screen.getByText(/Selected:/i)).toBeInTheDocument()
+    const summary = 'Mon, Aug 10 · 5:00 PM – 7:00 PM GMT+8'
+    expect(panel().getByText(`Selected: ${summary}`)).toBeInTheDocument()
+    expect(mobileBar().getByText(summary)).toBeInTheDocument()
   })
 
   it('does not allow selecting booked slots', () => {

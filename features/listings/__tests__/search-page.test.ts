@@ -6,7 +6,7 @@ import type { ListingSearchParams } from '../types'
 type MockData = Record<string, unknown>
 
 const chainMethods = [
-  'select', 'eq', 'neq', 'ilike', 'gte', 'lt', 'lte', 'in',
+  'select', 'eq', 'neq', 'ilike', 'gt', 'gte', 'lt', 'lte', 'in',
   'order', 'range', 'limit', 'single', 'maybeSingle',
 ] as const
 type ChainMethodName = (typeof chainMethods)[number]
@@ -283,21 +283,14 @@ describe('searchListings — mocked Supabase', () => {
 
     expect(Array.isArray(results.data)).toBe(true)
 
-    // Only listings with a free slot in [00:00 UTC, next 00:00 UTC) are kept.
-    const nextDay = new Date(Date.parse(`${dateString}T00:00:00Z`) + 24 * 60 * 60 * 1000)
+    // Only listings with a free slot on that date at the venue are kept.
     expect(mockListingsBuilder.select).toHaveBeenCalledWith(
       expect.stringContaining('availability_slots!availability_slots_listing_id_fkey!inner'),
       { count: 'exact' },
     )
     expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.is_booked', false)
-    expect(mockListingsBuilder.gte).toHaveBeenCalledWith(
-      'availability_slots.start_time',
-      `${dateString}T00:00:00.000Z`,
-    )
-    expect(mockListingsBuilder.lt).toHaveBeenCalledWith(
-      'availability_slots.start_time',
-      nextDay.toISOString(),
-    )
+    expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.local_date', dateString)
+    expect(mockListingsBuilder.gt).toHaveBeenCalledWith('availability_slots.start_time', expect.any(String))
   })
 
   it('does not join slots when there is no date', async () => {
@@ -307,7 +300,10 @@ describe('searchListings — mocked Supabase', () => {
       expect.not.stringContaining('availability_slots'),
       { count: 'exact' },
     )
-    expect(mockListingsBuilder.lt).not.toHaveBeenCalled()
+    expect(mockListingsBuilder.eq).not.toHaveBeenCalledWith(
+      expect.stringContaining('availability_slots'),
+      expect.anything(),
+    )
   })
 
   function answerWithError(code: string, count: number | null) {

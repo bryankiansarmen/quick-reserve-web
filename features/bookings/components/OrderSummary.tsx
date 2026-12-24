@@ -1,12 +1,14 @@
 import Image from 'next/image'
 import { formatPrice } from '@/lib/utils/currency'
-import { formatAvailabilityDate } from '@/lib/utils/time'
+import { formatAvailabilityDate, formatTimeRange } from '@/lib/utils/time'
+import { formatZoneLabel } from '@/lib/utils/timezone'
 import { isAllowedImageSrc } from '@/lib/utils/image'
 
 interface OrderSummaryProps {
   listing: {
     title: string
     image: string | null
+    time_zone: string
   }
   slot: {
     start_time: string
@@ -65,13 +67,14 @@ export function OrderSummary({
           <div className="flex items-center justify-between">
             <dt className="text-slate-600 dark:text-slate-400">Date</dt>
             <dd className="font-medium text-slate-900 dark:text-slate-50">
-              {formatAvailabilityDate(slot.start_time)}
+              {formatAvailabilityDate(slot.start_time, listing.time_zone)}
             </dd>
           </div>
           <div className="flex items-center justify-between">
             <dt className="text-slate-600 dark:text-slate-400">Time</dt>
             <dd className="font-medium text-slate-900 dark:text-slate-50">
-              {formatSlotTimeRange(slot.start_time, slot.end_time)}
+              {formatTimeRange(slot.start_time, slot.end_time, listing.time_zone)}{' '}
+              {formatZoneLabel(listing.time_zone, slot.start_time)}
             </dd>
           </div>
         </dl>
@@ -87,12 +90,4 @@ export function OrderSummary({
       </div>
     </aside>
   )
-}
-
-function formatSlotTimeRange(startTime: string, endTime: string): string {
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  return `${formatter.format(new Date(startTime))} – ${formatter.format(new Date(endTime))}`
 }

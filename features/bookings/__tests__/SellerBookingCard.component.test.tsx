@@ -30,6 +30,7 @@ function makeBooking(
       title: 'Sunlit Photography Studio',
       location: 'Downtown',
       image: null,
+      time_zone: 'Asia/Manila',
     },
     slot: {
       start_time: '2026-08-10T09:00:00Z',
@@ -61,12 +62,8 @@ describe('SellerBookingCard Component', () => {
   it('renders the slot date and time range', () => {
     render(<SellerBookingCard booking={makeBooking()} />, { wrapper: ToastProvider })
 
-    // formatAvailabilityDate produces e.g. "Monday, August 10" (no year)
-    expect(screen.getByText(/^\w+day, \w+ \d+$/i)).toBeInTheDocument()
-    // formatTimeRange produces e.g. "9:00 AM - 11:00 AM"
-    expect(
-      screen.getByText(/\d{1,2}:\d{2} (AM|PM) - \d{1,2}:\d{2} (AM|PM)/),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Monday, August 10')).toBeInTheDocument()
+    expect(screen.getByText('5:00 PM - 7:00 PM GMT+8')).toBeInTheDocument()
   })
 
   it('renders a fallback initials block when there is no image', () => {
@@ -79,7 +76,9 @@ describe('SellerBookingCard Component', () => {
 
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
-    expect(screen.getByText(/^Answer by /)).toBeInTheDocument()
+    expect(
+      screen.getByText('Answer by Monday, August 10 at 3:00 PM GMT+8'),
+    ).toBeInTheDocument()
   })
 
   it('shows the buyer-card wait and no Accept while awaiting payment', () => {

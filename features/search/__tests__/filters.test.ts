@@ -50,13 +50,14 @@ describe('searchQuerySchema date', () => {
     vi.useRealTimers()
   })
 
-  it('compares by UTC day, whatever the machine time zone', () => {
+  it('refuses a day only once it has ended in every zone', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-12-24T01:00:00Z'))
-    const past = searchQuerySchema.safeParse({ date: '2026-12-23' })
+    const past = searchQuerySchema.safeParse({ date: '2026-12-22' })
     expect(past.success).toBe(false)
     if (!past.success) expect(past.error.issues[0].message).toBe('Date cannot be in the past')
-    expect(searchQuerySchema.safeParse({ date: '2026-12-24' }).success).toBe(true)
+    // Still the 23rd at UTC-12, so a venue somewhere is on that day
+    expect(searchQuerySchema.safeParse({ date: '2026-12-23' }).success).toBe(true)
   })
 
   it('rejects an impossible calendar date with the format message', () => {

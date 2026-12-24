@@ -4,14 +4,17 @@ import { useState } from 'react'
 import { deleteSlotAction } from '../actions'
 import { formatSlotRange, formatDuration } from '@/lib/utils/time'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { TimeZoneNote } from '@/components/ui/TimeZoneNote'
 import type { AvailabilitySlot } from '@/features/listings/types'
 
 interface SlotListProps {
   slots: AvailabilitySlot[]
   listingId: string
+  /** The listing's zone, which all times are shown in. */
+  timeZone: string
 }
 
-export function SlotList({ slots, listingId }: SlotListProps) {
+export function SlotList({ slots, listingId, timeZone }: SlotListProps) {
   const [deletingSlotId, setDeletingSlotId] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,18 +39,28 @@ export function SlotList({ slots, listingId }: SlotListProps) {
     }
   }
 
+  const zoneNote = (
+    <div className="mb-4">
+      <TimeZoneNote timeZone={timeZone} times={slots.map((slot) => slot.start_time)} />
+    </div>
+  )
+
   if (slots.length === 0) {
     return (
-      <div className="text-center py-12 bg-slate-50 dark:bg-slate-900 rounded-lg">
-        <p className="text-slate-600 dark:text-slate-400">
-          No availability slots yet. Add your first slot below.
-        </p>
-      </div>
+      <>
+        {zoneNote}
+        <div className="text-center py-12 bg-slate-50 dark:bg-slate-900 rounded-lg">
+          <p className="text-slate-600 dark:text-slate-400">
+            No availability slots yet. Add your first slot below.
+          </p>
+        </div>
+      </>
     )
   }
 
   return (
     <>
+      {zoneNote}
       {error && (
         <div
           className="mb-4 p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300"
@@ -82,7 +95,7 @@ export function SlotList({ slots, listingId }: SlotListProps) {
             {slots.map((slot) => (
               <tr key={slot.id}>
                 <td className="py-3 px-4 text-sm text-slate-900 dark:text-white">
-                  {formatSlotRange(slot.start_time, slot.end_time)}
+                  {formatSlotRange(slot.start_time, slot.end_time, timeZone)}
                 </td>
                 <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-400">
                   {formatDuration(slot.start_time, slot.end_time)}
@@ -104,7 +117,7 @@ export function SlotList({ slots, listingId }: SlotListProps) {
                     onClick={() => handleDeleteClick(slot.id)}
                     disabled={slot.is_booked}
                     className="text-sm text-red-600 hover:text-red-500 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
-                    aria-label={`Delete slot on ${formatSlotRange(slot.start_time, slot.end_time)}`}
+                    aria-label={`Delete slot on ${formatSlotRange(slot.start_time, slot.end_time, timeZone)}`}
                     title={slot.is_booked ? 'Cannot delete booked slot' : 'Delete slot'}
                   >
                     Delete

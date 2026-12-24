@@ -73,10 +73,11 @@ export async function searchListings(
   } = params
 
   // Base query: published listings only, with exact count. With a date, an
-  // inner embed keeps only listings with a free slot starting on that UTC day;
-  // PostgREST applies it as a join in SQL and returns each listing once, so no
-  // slot rows travel to the app. (The foreign key is named because bookings
-  // also links the two tables.)
+  // inner embed keeps only listings with a free slot that starts on that date at
+  // the venue and has not started yet, as the listing page shows; PostgREST
+  // applies it as a join in SQL and returns each listing once, so no slot rows
+  // travel to the app. (The foreign key is named because bookings also links the
+  // two tables.)
   const columns = date
     ? `${SEARCH_COLUMNS}, availability_slots!availability_slots_listing_id_fkey!inner(id)`
     : SEARCH_COLUMNS
@@ -89,12 +90,10 @@ export async function searchListings(
     .eq('status', 'published')
 
   if (date) {
-    const startOfDay = new Date(`${date}T00:00:00Z`)
-    const startOfNextDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000)
     query = query
       .eq('availability_slots.is_booked', false)
-      .gte('availability_slots.start_time', startOfDay.toISOString())
-      .lt('availability_slots.start_time', startOfNextDay.toISOString())
+      .eq('availability_slots.local_date', date)
+      .gt('availability_slots.start_time', new Date().toISOString())
   }
 
   // Apply category filter
@@ -201,7 +200,7 @@ export const getListingDetail = cache(async function getListingDetail(
     .select(
       `
       id, title, description, category, price_cents, location, lat, lng,
-      images, booking_mode, status, created_at,
+      images, booking_mode, status, created_at, time_zone,
       seller_id,
       profiles!seller_id(id, full_name, avatar_url, bio)
     `,
@@ -296,6 +295,7 @@ export const getListingDetail = cache(async function getListingDetail(
     category: listing.category,
     price_cents: listing.price_cents,
     location: listing.location,
+    time_zone: listing.time_zone,
     lat: listing.lat,
     lng: listing.lng,
     images: listing.images || [],

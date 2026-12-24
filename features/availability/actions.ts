@@ -3,7 +3,16 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { slotSchema } from '@/features/listings/validation'
+import { localTimeToUtc } from '@/lib/utils/timezone'
 import type { SlotActionState, AvailabilitySlot } from '@/features/listings/types'
+
+/** The error for a typed time that could not be converted to an instant. */
+function slotTimeError(value: string, field: 'start' | 'end'): string {
+  // localTimeToUtc also refuses years before 1001, which exist in every zone
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && value >= '1001'
+    ? 'This time does not exist in the listing’s time zone.'
+    : `Invalid ${field} time format`
+}
 
 export async function addSlotAction(
   _prevState: SlotActionState | null,
@@ -23,7 +32,7 @@ export async function addSlotAction(
 
   const { data: listing, error: listingError } = await supabase
     .from('listings')
-    .select('seller_id')
+    .select('seller_id, time_zone')
     .eq('id', listingId)
     .single()
 
@@ -35,26 +44,22 @@ export async function addSlotAction(
     return { errors: { general: ['You do not have permission to add slots to this listing.'] } }
   }
 
-  const startTimeInput = formData.get('start_time') as string
-  const endTimeInput = formData.get('end_time') as string
+  // Typed times carry no zone: they are times at the venue
+  const startTimeInput = String(formData.get('start_time') ?? '')
+  const endTimeInput = String(formData.get('end_time') ?? '')
+  const startTime = localTimeToUtc(startTimeInput, listing.time_zone)
+  const endTime = localTimeToUtc(endTimeInput, listing.time_zone)
 
-  const normalizeDateTime = (dt: string): string => {
-    if (!dt) return dt
-    try {
-      const dateObj = new Date(dt)
-      return dateObj.toISOString()
-    } catch {
-      if (!dt.includes(':00Z') && !dt.includes('+')) {
-        return `${dt}:00Z`
-      }
-      return dt
+  if (!startTime || !endTime) {
+    return {
+      errors: {
+        ...(!startTime && { start_time: [slotTimeError(startTimeInput, 'start')] }),
+        ...(!endTime && { end_time: [slotTimeError(endTimeInput, 'end')] }),
+      },
     }
   }
 
-  const result = slotSchema.safeParse({
-    start_time: normalizeDateTime(startTimeInput),
-    end_time: normalizeDateTime(endTimeInput),
-  })
+  const result = slotSchema.safeParse({ start_time: startTime, end_time: endTime })
 
   if (!result.success) {
     return { errors: result.error.flatten().fieldErrors as Record<string, string[]> }

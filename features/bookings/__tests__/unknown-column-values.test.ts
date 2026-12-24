@@ -35,7 +35,7 @@ function buyerRow(id: string, overrides: Record<string, unknown> = {}) {
     respond_by: null,
     accepted_at: null,
     slot: { start_time: future, end_time: later },
-    listing: { id: 'l1', title: 'Studio', location: 'LA', images: [] },
+    listing: { id: 'l1', title: 'Studio', location: 'LA', images: [], time_zone: 'Asia/Manila' },
     reviews: null,
     ...overrides,
   }
