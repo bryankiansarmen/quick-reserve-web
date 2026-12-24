@@ -291,6 +291,7 @@ describe('searchListings — mocked Supabase', () => {
     expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.is_booked', false)
     expect(mockListingsBuilder.eq).toHaveBeenCalledWith('availability_slots.local_date', dateString)
     expect(mockListingsBuilder.gt).toHaveBeenCalledWith('availability_slots.start_time', expect.any(String))
+    expect(mockListingsBuilder.lte).toHaveBeenCalledWith('availability_slots.start_time', expect.any(String))
   })
 
   it('does not join slots when there is no date', async () => {

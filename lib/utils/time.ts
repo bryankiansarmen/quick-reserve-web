@@ -4,6 +4,7 @@
  * render the same text.
  */
 
+import { BOOKING_WINDOW_DAYS } from '@/lib/constants/listings'
 import { formatZoneLabel, toLocalDate } from './timezone'
 
 /**
@@ -135,6 +136,11 @@ export function formatSlotSummary(startTime: string, endTime: string, timeZone: 
   const times = `${format(startTime, timeZone, TIME)} – ${format(endTime, timeZone, TIME)}`
 
   return `${date} · ${times} ${formatZoneLabel(timeZone, startTime)}`
+}
+
+/** The latest start time a buyer can see now. */
+export function bookingWindowEnd(now: Date): Date {
+  return new Date(now.getTime() + BOOKING_WINDOW_DAYS * 24 * 60 * 60 * 1000)
 }
 
 /**

@@ -20,6 +20,9 @@ export const SEARCH_DEFAULTS = {
   pageSize: 20,
 } as const satisfies { sort: ListingSort; page: number; pageSize: number }
 
+/** How far ahead buyers can see a listing's slots, and search for them by date. */
+export const BOOKING_WINDOW_DAYS = 30
+
 /** Cache tag for the homepage's listing data; expired after a listing is written. */
 export const HOMEPAGE_LISTINGS_TAG = 'homepage-listings'
 

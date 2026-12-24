@@ -10,7 +10,7 @@ import {
   signUpUser,
 } from '@/tests/helpers/supabase'
 import { toLocalDate } from '@/lib/utils/timezone'
-import { searchListings } from '../queries'
+import { getListingDetail, searchListings } from '../queries'
 
 // The query builds its own client; hand it whichever one the test sets.
 const server = vi.hoisted(() => ({ client: null as unknown }))
@@ -195,7 +195,7 @@ describe('searchListings', () => {
     })
   })
 
-  describe('date filter, slots that have started', () => {
+  describe('date filter, slots the listing page does not show', () => {
     const created: string[] = []
 
     // Slots go with their listing
@@ -238,6 +238,26 @@ describe('searchListings', () => {
 
       const result = await searchListings({ location, date })
       expect(result.data.map((l) => l.id)).toEqual([id])
+    })
+
+    // The listing page shows slots up to 30 days ahead
+    it('includes a listing whose slot is just inside the booking window', async () => {
+      const location = uniqueLocation('window-in')
+      const { id, slotDate } = await listingWithSlotFromNow(location, 30 * 24 - 1)
+
+      const result = await searchListings({ location, date: slotDate })
+      expect(result.data.map((l) => l.id)).toEqual([id])
+      expect((await getListingDetail(id))?.available_slots).toHaveLength(1)
+    })
+
+    it('excludes a listing whose slot is just past the booking window', async () => {
+      const location = uniqueLocation('window-out')
+      const { id, slotDate } = await listingWithSlotFromNow(location, 30 * 24 + 1)
+
+      const result = await searchListings({ location, date: slotDate })
+      expect(result.data).toEqual([])
+      expect(result.pagination.total).toBe(0)
+      expect((await getListingDetail(id))?.available_slots).toEqual([])
     })
   })
 
