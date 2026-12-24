@@ -7,7 +7,8 @@
 --   - The signature is unchanged, so "create or replace" keeps the
 --     service_role-only execute grant from 20261223000001.
 -- Depends on: 20261223000002_expire_started_slots.sql (confirm_booking),
---             20261224000001_seller_decisions.sql (accepted_at, cancel_reason)
+--             20261224000000_request_payment_holds.sql (accepted_at, cancel_reason),
+--             20261224000001_seller_decisions.sql (the functions that set them)
 
 -- Records a successful payment. The outcome tells the webhook service what to
 -- do next; 'cancelled_before_payment' makes it issue a refund:
