@@ -17,7 +17,6 @@ vi.mock('@/lib/supabase/server', () => ({
     auth: {
       signInWithPassword: vi.fn(),
       signUp: vi.fn(),
-      signInWithOAuth: vi.fn(),
       signOut: vi.fn(),
     },
   }),

@@ -8,8 +8,8 @@ interface SecurityHeaderOptions {
  *
  * `'unsafe-inline'` scripts are accepted: Next.js and the JSON-LD tags write
  * inline scripts, and allowing only those would need a nonce made for every
- * request in `proxy.ts`. `form-action` is left out because signing in with
- * Google redirects to another site after a form post.
+ * request in `proxy.ts`. `form-action` is not set; signing in through another
+ * site, such as Google, would need it to allow that site.
  */
 export function securityHeaders({
   supabaseUrl,
