@@ -6,6 +6,20 @@ activity spaces — and Renters (Buyers) search, book, and pay for time slots in
 spaces. Multi-tenant data isolation, Stripe payment processing, SSR, and a
 real-time-capable booking system.
 
+## Trying the Demo
+
+Payments run in Stripe **test mode**: no real card is ever charged. Use any future expiry date
+and any CVC with one of these cards:
+
+| Card number | What happens |
+|---|---|
+| `4242 4242 4242 4242` | The payment succeeds |
+| `4000 0000 0000 0002` | The card is declined |
+| `4000 0025 0000 3155` | The bank asks for a 3D Secure confirmation first |
+
+The demo has no email domain of its own, so booking emails reach only the project owner. Follow
+your bookings on the dashboard instead.
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -79,6 +93,20 @@ always-listening endpoint.
 | `npm run test:api` | API route tests |
 | `npm run test:all` | Full suite (unit + integration + API) |
 | `npm run test:coverage` | Unit tests with coverage report |
+| `npm run test:e2e` | End-to-end tests in a real browser (see below) |
+
+### End-to-end tests
+
+`npm run test:e2e` builds and starts this app and the webhook service, then books and pays in
+Chromium against the local Supabase and Stripe test mode. It needs:
+
+- `quick-reserve-webhook-service` checked out next to this folder, with its packages installed
+- the local Supabase running, with all migrations applied
+- Stripe test keys and `SUPABASE_SERVICE_ROLE_KEY` (the local one) in `.env.local`
+- the test browser: `npx playwright install chromium`
+
+It refuses to start with a live Stripe key or a database that is not local, sends no email, and
+deletes the users and bookings it creates.
 
 ## Project Structure
 
